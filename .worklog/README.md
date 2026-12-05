@@ -1,0 +1,120 @@
+# Work log
+
+Record the decisions that shaped your solution, and why you made them. Pick real choices you had to weigh, not every small step. Judges and reviewers read this alongside your code, demo and agent files.
+
+Keep it short: a few lines per field is enough. Don't put your name or other personal details in this file.
+
+## Linking decisions to your git history
+
+Every decision must be traceable in your commits. Follow these three rules:
+
+1. **Give each decision an ID**: `D1`, `D2`, `D3`, and so on, in the order you make them.
+2. **Log it when you make it.** Add the entry to this file in the same commit as the first code that carries the decision out, or in an earlier commit. Don't write the log at the end.
+3. **Tag every commit that carries the decision out** with a trailer on the last line of the commit message:
+
+   ```
+   Add retry wrapper for outbound HTTP calls
+
+   Decision: D4
+   ```
+
+   A commit that carries out more than one decision gets one trailer line per decision.
+
+Don't squash, rebase or force-push your history, because that removes the link between this log and your code.
+
+Check your links before you submit:
+
+```
+git log --grep="Decision: D4" --oneline
+git log --oneline -- .worklog/README.md
+```
+
+The first command should list the commits for that decision. The second should show this file growing over the five days, not appearing in one commit at the end.
+
+## About your build
+
+| | |
+|---|---|
+| Stack you built in | Kotlin 2.4 on Spring Boot 4.2, Gradle Kotlin DSL, Java 21, H2 |
+| Interface (API, CLI, UI, other) | REST API + minimal Mustache web UI |
+| Coding agent(s) and model(s) | GitHub Copilot in VS Code |
+| LLM used in the agent feature | OpenRouter (model TBD) behind an `LlmClient` interface, deterministic fallback |
+| Extensions built, if any | none yet |
+
+## Decisions
+
+Copy the block below once per decision.
+
+### Title of the decision
+
+- **When:** day 1, 2, 3, 4 or 5
+- **Area:** for example architecture, data, testing, tooling, interface, agent setup
+- **Context:** what problem or question you faced
+- **Options considered:** the alternatives you weighed, at least two
+- **Choice:** what you went with
+- **Why:** the reasons, including trade-offs you accepted
+- **Agent's role:** what you asked your coding agent to do here, and where you steered, corrected or overruled it
+- **Commits:** short hashes of the commits tagged `Decision: D1`, filled in as you go
+- **Looking back:** would you decide the same way? What would you change with more time?
+
+---
+
+
+### D1. Spring Data JDBC instead of Spring Data JPA
+
+- **When:** day 1
+- **Area:** architecture, data
+- **Choice:** Spring Data JDBC.
+- **Why:** the domain is a fixed set of aggregates (profile, path, steps) that we always load whole and never lazily traverse, so JPA's dirty tracking, caching and proxying are overhead and a source of surprises in Kotlin (no-arg constructors, open entity classes). JDBC gives explicit SQL and obvious reads.
+- **Options considered:** Spring Data JPA; Spring Data JDBC.
+- **Agent's role:** the agent compared the two against our access patterns and recommended JDBC; I accepted after checking it did not cost us anything the SPEC needs.
+- **Commits:** _(first commit)_
+- **Looking back:**
+
+---
+
+### D2. Build on Kotlin 2.4.10 so detekt runs at all
+
+- **When:** day 1
+- **Area:** tooling
+- **Context:** adding detekt to `check` failed outright. detekt 1.23.8 (last stable) is built against Kotlin 2.0.21 and refuses to run on 2.4.x; the detekt 2.x line (plugin id `dev.detekt`) is built against Kotlin 2.4.10 and checks the compiler version exactly, so it also rejected our 2.4.21.
+- **Options considered:** drop detekt; force the older compiler onto detekt's detached classpath; move the project to the Kotlin version detekt supports.
+- **Choice:** Kotlin 2.4.10 project-wide, with detekt 2.0.0-alpha.7.
+- **Why:** forcing the version on detekt's configuration alone did not hold — the Kotlin Gradle plugin re-aligns every Kotlin artifact. Pinning one supported combination keeps `./gradlew check` honest with a single version. Cost: an alpha detekt, and being a patch version behind Kotlin.
+- **Agent's role:** the agent read detekt's Gradle docs, tried the documented `resolutionStrategy` fix (it failed), then proposed the downgrade; I chose it over disabling detekt because a linter that does not run is worse than an alpha one.
+- **Commits:** _(first commit)_
+- **Looking back:**
+
+---
+
+### D3. Lowercase base package `com.proxify.upskill`
+
+- **When:** day 1
+- **Area:** tooling, architecture
+- **Context:** the Initializr scaffold used `com.example.UpSkill`, which ktlint rejects (package names must be lowercase) and which also duplicated the class name.
+- **Options considered:** keep it and disable the ktlint rule; rename.
+- **Choice:** renamed to `com.proxify.upskill`.
+- **Why:** conforming is cheaper than carrying a rule suppression, and the package stops clashing with the class name by case alone.
+- **Agent's role:** agent flagged the conflict and asked; I picked the name.
+- **Commits:** _(first commit)_
+- **Looking back:**
+
+---
+
+### D4. Stay on Spring Boot 4.2 instead of the checklist's 3.x
+
+- **When:** day 1
+- **Area:** tooling, architecture
+- **Context:** the verification checklist asked for Spring Boot 3.x, but the scaffold I was handed is 4.2.0.
+- **Options considered:** downgrade to 3.5.x to match the checklist literally; stay on 4.2.0.
+- **Choice:** stay on 4.2.0.
+- **Why:** the scaffold, HELP.md and the split starter names (`spring-boot-starter-webmvc`, `tools.jackson`) are all Boot 4 idioms; a downgrade means reverting to `com.fasterxml` Jackson and un-splitting starters for no functional gain, and I would rather spend the five days on the features. Trade-off: less familiar APIs, and slightly thinner community examples.
+- **Agent's role:** the agent flagged the mismatch instead of silently downgrading and asked; I confirmed staying.
+- **Commits:** _(first commit)_
+- **Looking back:**
+
+---
+
+## Anything else
+
+Optional: known limitations, shortcuts you took because of the five-day window, or what you'd build next.
