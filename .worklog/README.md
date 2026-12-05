@@ -68,7 +68,7 @@ Copy the block below once per decision.
 - **Why:** the domain is a fixed set of aggregates (profile, path, steps) that we always load whole and never lazily traverse, so JPA's dirty tracking, caching and proxying are overhead and a source of surprises in Kotlin (no-arg constructors, open entity classes). JDBC gives explicit SQL and obvious reads.
 - **Options considered:** Spring Data JPA; Spring Data JDBC.
 - **Agent's role:** the agent compared the two against our access patterns and recommended JDBC; I accepted after checking it did not cost us anything the SPEC needs.
-- **Commits:** _(first commit)_
+- **Commits:** `22284c3`
 - **Looking back:**
 
 ---
@@ -82,7 +82,7 @@ Copy the block below once per decision.
 - **Choice:** Kotlin 2.4.10 project-wide, with detekt 2.0.0-alpha.7.
 - **Why:** forcing the version on detekt's configuration alone did not hold — the Kotlin Gradle plugin re-aligns every Kotlin artifact. Pinning one supported combination keeps `./gradlew check` honest with a single version. Cost: an alpha detekt, and being a patch version behind Kotlin.
 - **Agent's role:** the agent read detekt's Gradle docs, tried the documented `resolutionStrategy` fix (it failed), then proposed the downgrade; I chose it over disabling detekt because a linter that does not run is worse than an alpha one.
-- **Commits:** _(first commit)_
+- **Commits:** `22284c3`
 - **Looking back:**
 
 ---
@@ -96,7 +96,7 @@ Copy the block below once per decision.
 - **Choice:** renamed to `com.proxify.upskill`.
 - **Why:** conforming is cheaper than carrying a rule suppression, and the package stops clashing with the class name by case alone.
 - **Agent's role:** agent flagged the conflict and asked; I picked the name.
-- **Commits:** _(first commit)_
+- **Commits:** `22284c3`
 - **Looking back:**
 
 ---
@@ -110,7 +110,7 @@ Copy the block below once per decision.
 - **Choice:** stay on 4.2.0.
 - **Why:** the scaffold, HELP.md and the split starter names (`spring-boot-starter-webmvc`, `tools.jackson`) are all Boot 4 idioms; a downgrade means reverting to `com.fasterxml` Jackson and un-splitting starters for no functional gain, and I would rather spend the five days on the features. Trade-off: less familiar APIs, and slightly thinner community examples.
 - **Agent's role:** the agent flagged the mismatch instead of silently downgrading and asked; I confirmed staying.
-- **Commits:** _(first commit)_
+- **Commits:** `22284c3`
 - **Looking back:**
 
 ---
