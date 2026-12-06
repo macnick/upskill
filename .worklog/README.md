@@ -115,6 +115,20 @@ Copy the block below once per decision.
 
 ---
 
+### D5. Validate the taxonomy once, at construction
+
+- **When:** day 2
+- **Area:** architecture, data
+- **Context:** the taxonomy is a tree of ~100 nodes that every later feature (gap analysis, path ordering) traverses repeatedly. Bad data — a duplicate id, a dangling `parent_id`, a cycle — must not turn those traversals into infinite loops, and the checklist demands `require` checks for all three.
+- **Options considered:** validate inside the loader and hand back a raw list; validate on each query; validate once in a factory that returns an indexed, immutable view.
+- **Choice:** private constructor plus `SkillTaxonomy.of(skills)`, so an instance cannot exist unless it is a valid forest, and it carries its own id and child indexes.
+- **Why:** one validation path, and queries get map/list lookups instead of re-walking the tree. A raw list would let an unvalidated taxonomy leak into callers, and per-query checks pay the cost thousands of times to protect against a mistake made once. Trade-off: a tiny construction-time memory overhead for the indexes.
+- **Agent's role:** the agent proposed the factory and the private constructor; I asked it to drop `!!` and `check` in favour of `require` per the repo conventions, and to name the traversal helper something other than `next` (a Kotlin soft keyword that broke compilation).
+- **Commits:** _(pending)_
+- **Looking back:**
+
+---
+
 ## Anything else
 
 Optional: known limitations, shortcuts you took because of the five-day window, or what you'd build next.
