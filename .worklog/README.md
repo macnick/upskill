@@ -124,7 +124,7 @@ Copy the block below once per decision.
 - **Choice:** private constructor plus `SkillTaxonomy.of(skills)`, so an instance cannot exist unless it is a valid forest, and it carries its own id and child indexes.
 - **Why:** one validation path, and queries get map/list lookups instead of re-walking the tree. A raw list would let an unvalidated taxonomy leak into callers, and per-query checks pay the cost thousands of times to protect against a mistake made once. Trade-off: a tiny construction-time memory overhead for the indexes.
 - **Agent's role:** the agent proposed the factory and the private constructor; I asked it to drop `!!` and `check` in favour of `require` per the repo conventions, and to name the traversal helper something other than `next` (a Kotlin soft keyword that broke compilation).
-- **Commits:** _(pending)_
+- **Commits:** `511a760`
 - **Looking back:**
 
 ---
