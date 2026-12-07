@@ -138,7 +138,7 @@ Copy the block below once per decision.
 - **Choice:** (c). `catalog/steps.json` (41 steps) and `catalog/goals.json` (5 presets) sit next to `skills.json`; `StepCatalog.of(steps, taxonomy)` indexes them and rejects unknown skill references.
 - **Why:** content and code change at different speeds during the five days, and a JSON catalog lets me retune the curriculum without recompiling. Passing the taxonomy into `of` validates step→skill references at construction, so a typo in a JSON id fails a test rather than producing a silently unskippable step. `equivalentSkillIds` reuses existing taxonomy ids instead of inventing a second vocabulary. Trade-off: three files that must stay consistent, mitigated by the load tests.
 - **Agent's role:** I asked the agent to produce the catalog; it generated the 41 steps programmatically and validated id uniqueness, prerequisite reachability, cycle-freeness and level ordering in Python before writing Kotlin, so bad data never reached the source tree. Its first cycle check was a BFS with a shared visited set, which reports false cycles on diamonds; the agent caught that itself and rewrote it as Kahn's topological sort, since a prerequisite DAG legitimately contains diamonds. I checked its claims twice and had it re-run `./gradlew check` before accepting that the suite was green.
-- **Commits:** `PENDING`
+- **Commits:** `a9848c1`
 - **Looking back:**
 
 ---
