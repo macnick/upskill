@@ -1,0 +1,833 @@
+[
+  {
+    "id": "kotlin-project-setup",
+    "title": "Set up a Kotlin project and run your first program",
+    "targetSkillId": 124,
+    "level": "BEGINNER",
+    "estMinutes": 45,
+    "prerequisites": [],
+    "resources": [
+      {
+        "title": "Kotlin: Getting started",
+        "url": "https://kotlinlang.org/docs/getting-started.html"
+      },
+      {
+        "title": "Kotlin on the JVM",
+        "url": "https://kotlinlang.org/docs/jvm-get-started.html"
+      }
+    ],
+    "equivalentSkillIds": []
+  },
+  {
+    "id": "kotlin-values-and-types",
+    "title": "Values, types and string templates",
+    "targetSkillId": 124,
+    "level": "BEGINNER",
+    "estMinutes": 60,
+    "prerequisites": [
+      "kotlin-project-setup"
+    ],
+    "resources": [
+      {
+        "title": "Kotlin: Basic syntax",
+        "url": "https://kotlinlang.org/docs/basic-syntax.html"
+      }
+    ],
+    "equivalentSkillIds": []
+  },
+  {
+    "id": "kotlin-null-safety",
+    "title": "Nullable types, safe calls and the Elvis operator",
+    "targetSkillId": 124,
+    "level": "BEGINNER",
+    "estMinutes": 75,
+    "prerequisites": [
+      "kotlin-values-and-types"
+    ],
+    "resources": [
+      {
+        "title": "Kotlin: Null safety",
+        "url": "https://kotlinlang.org/docs/null-safety.html"
+      }
+    ],
+    "equivalentSkillIds": [
+      26,
+      91
+    ]
+  },
+  {
+    "id": "kotlin-control-flow",
+    "title": "if and when as expressions",
+    "targetSkillId": 124,
+    "level": "BEGINNER",
+    "estMinutes": 45,
+    "prerequisites": [
+      "kotlin-null-safety"
+    ],
+    "resources": [
+      {
+        "title": "Kotlin: Control flow",
+        "url": "https://kotlinlang.org/docs/control-flow.html"
+      }
+    ],
+    "equivalentSkillIds": [
+      52
+    ]
+  },
+  {
+    "id": "kotlin-functions-and-lambdas",
+    "title": "Functions, default arguments and lambda expressions",
+    "targetSkillId": 124,
+    "level": "BEGINNER",
+    "estMinutes": 75,
+    "prerequisites": [
+      "kotlin-control-flow"
+    ],
+    "resources": [
+      {
+        "title": "Kotlin: Functions",
+        "url": "https://kotlinlang.org/docs/functions.html"
+      },
+      {
+        "title": "Kotlin: Lambdas",
+        "url": "https://kotlinlang.org/docs/lambdas.html"
+      }
+    ],
+    "equivalentSkillIds": [
+      52,
+      26
+    ]
+  },
+  {
+    "id": "kotlin-collections-basics",
+    "title": "Lists, sets and maps that are read-only by default",
+    "targetSkillId": 124,
+    "level": "BEGINNER",
+    "estMinutes": 75,
+    "prerequisites": [
+      "kotlin-functions-and-lambdas"
+    ],
+    "resources": [
+      {
+        "title": "Kotlin: Collections",
+        "url": "https://kotlinlang.org/docs/collections.html"
+      }
+    ],
+    "equivalentSkillIds": [
+      75,
+      26
+    ]
+  },
+  {
+    "id": "kotlin-collection-operators",
+    "title": "map, filter, groupBy and other collection operators",
+    "targetSkillId": 124,
+    "level": "INTERMEDIATE",
+    "estMinutes": 90,
+    "prerequisites": [
+      "kotlin-collections-basics"
+    ],
+    "resources": [
+      {
+        "title": "Kotlin: Collection orderings and operators",
+        "url": "https://kotlinlang.org/docs/idioms.html"
+      }
+    ],
+    "equivalentSkillIds": [
+      75,
+      26
+    ]
+  },
+  {
+    "id": "kotlin-classes-and-properties",
+    "title": "Classes, properties, initialisers and visibility",
+    "targetSkillId": 124,
+    "level": "BEGINNER",
+    "estMinutes": 75,
+    "prerequisites": [
+      "kotlin-functions-and-lambdas"
+    ],
+    "resources": [
+      {
+        "title": "Kotlin: Classes",
+        "url": "https://kotlinlang.org/docs/classes.html"
+      }
+    ],
+    "equivalentSkillIds": [
+      56,
+      91
+    ]
+  },
+  {
+    "id": "kotlin-data-classes",
+    "title": "Data classes and value classes for DTOs",
+    "targetSkillId": 124,
+    "level": "BEGINNER",
+    "estMinutes": 45,
+    "prerequisites": [
+      "kotlin-classes-and-properties"
+    ],
+    "resources": [
+      {
+        "title": "Kotlin: Data classes",
+        "url": "https://kotlinlang.org/docs/data-classes.html"
+      },
+      {
+        "title": "Kotlin: Value classes",
+        "url": "https://kotlinlang.org/docs/inline-classes.html"
+      }
+    ],
+    "equivalentSkillIds": [
+      26
+    ]
+  },
+  {
+    "id": "kotlin-interfaces-and-inheritance",
+    "title": "Interfaces, inheritance and the open modifier",
+    "targetSkillId": 124,
+    "level": "INTERMEDIATE",
+    "estMinutes": 75,
+    "prerequisites": [
+      "kotlin-classes-and-properties"
+    ],
+    "resources": [
+      {
+        "title": "Kotlin: Interfaces",
+        "url": "https://kotlinlang.org/docs/interfaces.html"
+      },
+      {
+        "title": "Kotlin: Inheritance",
+        "url": "https://kotlinlang.org/docs/inheritance.html"
+      }
+    ],
+    "equivalentSkillIds": [
+      56,
+      91
+    ]
+  },
+  {
+    "id": "kotlin-sealed-types-and-result",
+    "title": "Sealed interfaces and Result as domain outcomes",
+    "targetSkillId": 124,
+    "level": "INTERMEDIATE",
+    "estMinutes": 60,
+    "prerequisites": [
+      "kotlin-interfaces-and-inheritance"
+    ],
+    "resources": [
+      {
+        "title": "Kotlin: Sealed classes",
+        "url": "https://kotlinlang.org/docs/sealed-classes.html"
+      }
+    ],
+    "equivalentSkillIds": []
+  },
+  {
+    "id": "kotlin-generics",
+    "title": "Generics with use-site variance",
+    "targetSkillId": 124,
+    "level": "INTERMEDIATE",
+    "estMinutes": 90,
+    "prerequisites": [
+      "kotlin-interfaces-and-inheritance"
+    ],
+    "resources": [
+      {
+        "title": "Kotlin: Generics",
+        "url": "https://kotlinlang.org/docs/generics.html"
+      }
+    ],
+    "equivalentSkillIds": [
+      56,
+      26
+    ]
+  },
+  {
+    "id": "kotlin-extension-functions",
+    "title": "Extension functions and properties",
+    "targetSkillId": 124,
+    "level": "INTERMEDIATE",
+    "estMinutes": 60,
+    "prerequisites": [
+      "kotlin-functions-and-lambdas"
+    ],
+    "resources": [
+      {
+        "title": "Kotlin: Extensions",
+        "url": "https://kotlinlang.org/docs/extensions.html"
+      }
+    ],
+    "equivalentSkillIds": []
+  },
+  {
+    "id": "kotlin-scope-functions",
+    "title": "let, run, with, apply and also",
+    "targetSkillId": 124,
+    "level": "INTERMEDIATE",
+    "estMinutes": 60,
+    "prerequisites": [
+      "kotlin-functions-and-lambdas"
+    ],
+    "resources": [
+      {
+        "title": "Kotlin: Scope functions",
+        "url": "https://kotlinlang.org/docs/scope-functions.html"
+      }
+    ],
+    "equivalentSkillIds": []
+  },
+  {
+    "id": "kotlin-delegation",
+    "title": "Class and property delegation",
+    "targetSkillId": 124,
+    "level": "ADVANCED",
+    "estMinutes": 60,
+    "prerequisites": [
+      "kotlin-interfaces-and-inheritance"
+    ],
+    "resources": [
+      {
+        "title": "Kotlin: Delegation",
+        "url": "https://kotlinlang.org/docs/delegation.html"
+      }
+    ],
+    "equivalentSkillIds": []
+  },
+  {
+    "id": "kotlin-sequences-and-laziness",
+    "title": "Sequences versus eager collections",
+    "targetSkillId": 124,
+    "level": "INTERMEDIATE",
+    "estMinutes": 45,
+    "prerequisites": [
+      "kotlin-collection-operators"
+    ],
+    "resources": [
+      {
+        "title": "Kotlin: Sequences",
+        "url": "https://kotlinlang.org/docs/sequences.html"
+      }
+    ],
+    "equivalentSkillIds": []
+  },
+  {
+    "id": "kotlin-exception-handling",
+    "title": "Exceptions, runCatching and error boundaries",
+    "targetSkillId": 124,
+    "level": "INTERMEDIATE",
+    "estMinutes": 60,
+    "prerequisites": [
+      "kotlin-control-flow"
+    ],
+    "resources": [
+      {
+        "title": "Kotlin: Exceptions",
+        "url": "https://kotlinlang.org/docs/exception-handling.html"
+      }
+    ],
+    "equivalentSkillIds": [
+      56
+    ]
+  },
+  {
+    "id": "kotlin-idioms-and-conventions",
+    "title": "Kotlin coding conventions and idioms",
+    "targetSkillId": 124,
+    "level": "INTERMEDIATE",
+    "estMinutes": 45,
+    "prerequisites": [
+      "kotlin-scope-functions",
+      "kotlin-extension-functions"
+    ],
+    "resources": [
+      {
+        "title": "Kotlin coding conventions",
+        "url": "https://kotlinlang.org/docs/coding-conventions.html"
+      }
+    ],
+    "equivalentSkillIds": []
+  },
+  {
+    "id": "git-for-daily-work",
+    "title": "Git for daily work: branches, commits and pull requests",
+    "targetSkillId": 233,
+    "level": "BEGINNER",
+    "estMinutes": 60,
+    "prerequisites": [],
+    "resources": [
+      {
+        "title": "Git: Documentation",
+        "url": "https://git-scm.com/doc"
+      },
+      {
+        "title": "GitHub Git guide",
+        "url": "https://github.com/git-guides"
+      }
+    ],
+    "equivalentSkillIds": []
+  },
+  {
+    "id": "gradle-kotlin-dsl-basics",
+    "title": "A Gradle build written in Kotlin DSL",
+    "targetSkillId": 124,
+    "level": "BEGINNER",
+    "estMinutes": 75,
+    "prerequisites": [
+      "kotlin-project-setup"
+    ],
+    "resources": [
+      {
+        "title": "Gradle: Kotlin DSL primer",
+        "url": "https://docs.gradle.org/current/userguide/kotlin_dsl.html"
+      },
+      {
+        "title": "Kotlin: Gradle overview",
+        "url": "https://kotlinlang.org/docs/gradle.html"
+      }
+    ],
+    "equivalentSkillIds": [
+      80,
+      56
+    ]
+  },
+  {
+    "id": "gradle-dependencies-and-plugins",
+    "title": "Declaring dependencies and applying plugins",
+    "targetSkillId": 124,
+    "level": "INTERMEDIATE",
+    "estMinutes": 60,
+    "prerequisites": [
+      "gradle-kotlin-dsl-basics"
+    ],
+    "resources": [
+      {
+        "title": "Gradle: Dependency management",
+        "url": "https://docs.gradle.org/current/userguide/dependency_management.html"
+      },
+      {
+        "title": "Gradle: Using plugins",
+        "url": "https://docs.gradle.org/current/userguide/plugins.html"
+      }
+    ],
+    "equivalentSkillIds": [
+      80,
+      56
+    ]
+  },
+  {
+    "id": "kotlin-testing-with-junit5",
+    "title": "Testing Kotlin with JUnit 5",
+    "targetSkillId": 124,
+    "level": "BEGINNER",
+    "estMinutes": 60,
+    "prerequisites": [
+      "kotlin-values-and-types"
+    ],
+    "resources": [
+      {
+        "title": "JUnit 5 User Guide",
+        "url": "https://junit.org/junit5/docs/current/user-guide/"
+      },
+      {
+        "title": "Kotlin: Testing on JVM",
+        "url": "https://kotlinlang.org/docs/java-to-kotlin-idioms.html"
+      }
+    ],
+    "equivalentSkillIds": [
+      26,
+      75
+    ]
+  },
+  {
+    "id": "mockk-unit-testing",
+    "title": "Mocking collaborators with MockK",
+    "targetSkillId": 124,
+    "level": "INTERMEDIATE",
+    "estMinutes": 75,
+    "prerequisites": [
+      "kotlin-testing-with-junit5"
+    ],
+    "resources": [
+      {
+        "title": "MockK",
+        "url": "https://mockk.io/"
+      }
+    ],
+    "equivalentSkillIds": [
+      26,
+      75
+    ]
+  },
+  {
+    "id": "http-and-rest-foundations",
+    "title": "HTTP methods, status codes and idempotency",
+    "targetSkillId": 377,
+    "level": "BEGINNER",
+    "estMinutes": 60,
+    "prerequisites": [],
+    "resources": [
+      {
+        "title": "RFC 9110: HTTP Semantics",
+        "url": "https://datatracker.ietf.org/doc/html/rfc9110"
+      },
+      {
+        "title": "IANA HTTP status codes",
+        "url": "https://www.iana.org/assignments/http-status-codes/http-status-codes.xhtml"
+      }
+    ],
+    "equivalentSkillIds": []
+  },
+  {
+    "id": "spring-boot-first-application",
+    "title": "Your first Spring Boot application",
+    "targetSkillId": 80,
+    "level": "BEGINNER",
+    "estMinutes": 60,
+    "prerequisites": [
+      "gradle-kotlin-dsl-basics"
+    ],
+    "resources": [
+      {
+        "title": "Spring Boot: Overview",
+        "url": "https://docs.spring.io/spring-boot/index.html"
+      },
+      {
+        "title": "Spring Initializr",
+        "url": "https://spring.io/projects/spring-boot"
+      }
+    ],
+    "equivalentSkillIds": [
+      56
+    ]
+  },
+  {
+    "id": "spring-dependency-injection",
+    "title": "Beans, constructor injection and the application context",
+    "targetSkillId": 80,
+    "level": "BEGINNER",
+    "estMinutes": 90,
+    "prerequisites": [
+      "spring-boot-first-application"
+    ],
+    "resources": [
+      {
+        "title": "Spring Framework: IoC container",
+        "url": "https://docs.spring.io/spring-framework/reference/core/beans.html"
+      }
+    ],
+    "equivalentSkillIds": [
+      91
+    ]
+  },
+  {
+    "id": "spring-externalized-configuration",
+    "title": "Configuration properties and profiles",
+    "targetSkillId": 80,
+    "level": "BEGINNER",
+    "estMinutes": 60,
+    "prerequisites": [
+      "spring-boot-first-application"
+    ],
+    "resources": [
+      {
+        "title": "Spring Boot: External configuration",
+        "url": "https://docs.spring.io/spring-boot/reference/features/external-config.html"
+      },
+      {
+        "title": "Spring Boot: Profiles",
+        "url": "https://docs.spring.io/spring-boot/reference/features/profiles.html"
+      }
+    ],
+    "equivalentSkillIds": [
+      91
+    ]
+  },
+  {
+    "id": "spring-web-controllers",
+    "title": "REST controllers and request mapping",
+    "targetSkillId": 80,
+    "level": "INTERMEDIATE",
+    "estMinutes": 90,
+    "prerequisites": [
+      "spring-dependency-injection",
+      "http-and-rest-foundations"
+    ],
+    "resources": [
+      {
+        "title": "Spring MVC controllers",
+        "url": "https://docs.spring.io/spring-framework/reference/web/webmvc/mvc-controller.html"
+      },
+      {
+        "title": "Spring Boot: Web development",
+        "url": "https://docs.spring.io/spring-boot/reference/web/servlet.html"
+      }
+    ],
+    "equivalentSkillIds": [
+      75,
+      91
+    ]
+  },
+  {
+    "id": "spring-json-serialization",
+    "title": "JSON serialization with Jackson",
+    "targetSkillId": 80,
+    "level": "INTERMEDIATE",
+    "estMinutes": 45,
+    "prerequisites": [
+      "spring-web-controllers"
+    ],
+    "resources": [
+      {
+        "title": "Spring Boot: JSON",
+        "url": "https://docs.spring.io/spring-boot/reference/io/json.html"
+      }
+    ],
+    "equivalentSkillIds": [
+      256
+    ]
+  },
+  {
+    "id": "spring-request-validation",
+    "title": "Validating input with Bean Validation",
+    "targetSkillId": 80,
+    "level": "INTERMEDIATE",
+    "estMinutes": 75,
+    "prerequisites": [
+      "spring-web-controllers"
+    ],
+    "resources": [
+      {
+        "title": "Spring Boot: Validation",
+        "url": "https://docs.spring.io/spring-boot/reference/io/validation.html"
+      },
+      {
+        "title": "Jakarta Bean Validation",
+        "url": "https://jakarta.ee/specifications/bean-validation/"
+      }
+    ],
+    "equivalentSkillIds": [
+      91
+    ]
+  },
+  {
+    "id": "spring-problemdetail-errors",
+    "title": "Consistent API errors with ProblemDetail",
+    "targetSkillId": 80,
+    "level": "INTERMEDIATE",
+    "estMinutes": 75,
+    "prerequisites": [
+      "spring-web-controllers",
+      "spring-json-serialization"
+    ],
+    "resources": [
+      {
+        "title": "RFC 9457: Problem Details for HTTP APIs",
+        "url": "https://datatracker.ietf.org/doc/html/rfc9457"
+      },
+      {
+        "title": "Spring: Exception handling",
+        "url": "https://docs.spring.io/spring-framework/reference/web/webmvc/mvc-controller/ann-exceptionhandler.html"
+      }
+    ],
+    "equivalentSkillIds": []
+  },
+  {
+    "id": "spring-restclient-outbound-calls",
+    "title": "Calling other services with RestClient",
+    "targetSkillId": 80,
+    "level": "INTERMEDIATE",
+    "estMinutes": 90,
+    "prerequisites": [
+      "spring-web-controllers",
+      "http-and-rest-foundations"
+    ],
+    "resources": [
+      {
+        "title": "Spring: HTTP clients",
+        "url": "https://docs.spring.io/spring-framework/reference/integration/rest-clients.html"
+      }
+    ],
+    "equivalentSkillIds": [
+      75,
+      91
+    ]
+  },
+  {
+    "id": "spring-logging-and-actuator",
+    "title": "Logging, health checks and metrics",
+    "targetSkillId": 80,
+    "level": "INTERMEDIATE",
+    "estMinutes": 60,
+    "prerequisites": [
+      "spring-boot-first-application"
+    ],
+    "resources": [
+      {
+        "title": "Spring Boot: Logging",
+        "url": "https://docs.spring.io/spring-boot/reference/features/logging.html"
+      },
+      {
+        "title": "Spring Boot: Actuator",
+        "url": "https://docs.spring.io/spring-boot/reference/actuator/index.html"
+      }
+    ],
+    "equivalentSkillIds": [
+      91
+    ]
+  },
+  {
+    "id": "sql-foundations",
+    "title": "Querying relational data with SQL",
+    "targetSkillId": 92,
+    "level": "BEGINNER",
+    "estMinutes": 90,
+    "prerequisites": [],
+    "resources": [
+      {
+        "title": "PostgreSQL: Tutorial",
+        "url": "https://www.postgresql.org/docs/current/tutorial.html"
+      }
+    ],
+    "equivalentSkillIds": []
+  },
+  {
+    "id": "spring-data-jdbc-persistence",
+    "title": "Repositories and entities with Spring Data JDBC",
+    "targetSkillId": 80,
+    "level": "INTERMEDIATE",
+    "estMinutes": 120,
+    "prerequisites": [
+      "spring-dependency-injection",
+      "sql-foundations"
+    ],
+    "resources": [
+      {
+        "title": "Spring Data JDBC reference",
+        "url": "https://docs.spring.io/spring-data/jdbc/reference/index.html"
+      }
+    ],
+    "equivalentSkillIds": [
+      56
+    ]
+  },
+  {
+    "id": "postgresql-in-practice",
+    "title": "Schema, indexes and constraints in PostgreSQL",
+    "targetSkillId": 14,
+    "level": "INTERMEDIATE",
+    "estMinutes": 75,
+    "prerequisites": [
+      "sql-foundations"
+    ],
+    "resources": [
+      {
+        "title": "PostgreSQL: Data Definition",
+        "url": "https://www.postgresql.org/docs/current/ddl.html"
+      },
+      {
+        "title": "PostgreSQL: Indexes",
+        "url": "https://www.postgresql.org/docs/current/indexes.html"
+      }
+    ],
+    "equivalentSkillIds": [
+      92
+    ]
+  },
+  {
+    "id": "spring-transactions",
+    "title": "Transactions and consistency boundaries",
+    "targetSkillId": 80,
+    "level": "ADVANCED",
+    "estMinutes": 90,
+    "prerequisites": [
+      "spring-data-jdbc-persistence"
+    ],
+    "resources": [
+      {
+        "title": "Spring: Transaction management",
+        "url": "https://docs.spring.io/spring-framework/reference/data-layer/transaction-management.html"
+      }
+    ],
+    "equivalentSkillIds": [
+      56
+    ]
+  },
+  {
+    "id": "docker-for-local-development",
+    "title": "Running the app and its database in containers",
+    "targetSkillId": 13,
+    "level": "BEGINNER",
+    "estMinutes": 75,
+    "prerequisites": [],
+    "resources": [
+      {
+        "title": "Docker: Get started",
+        "url": "https://docs.docker.com/get-started/"
+      }
+    ],
+    "equivalentSkillIds": []
+  },
+  {
+    "id": "testcontainers-integration-tests",
+    "title": "Integration tests against real dependencies",
+    "targetSkillId": 80,
+    "level": "ADVANCED",
+    "estMinutes": 90,
+    "prerequisites": [
+      "spring-data-jdbc-persistence",
+      "docker-for-local-development"
+    ],
+    "resources": [
+      {
+        "title": "Testcontainers",
+        "url": "https://java.testcontainers.org/"
+      }
+    ],
+    "equivalentSkillIds": [
+      56
+    ]
+  },
+  {
+    "id": "ci-pipeline-with-github-actions",
+    "title": "A CI pipeline that runs the build",
+    "targetSkillId": 1183,
+    "level": "INTERMEDIATE",
+    "estMinutes": 60,
+    "prerequisites": [
+      "gradle-dependencies-and-plugins",
+      "git-for-daily-work"
+    ],
+    "resources": [
+      {
+        "title": "GitHub Actions: Quick start",
+        "url": "https://docs.github.com/en/actions/quickstart"
+      }
+    ],
+    "equivalentSkillIds": []
+  },
+  {
+    "id": "kotlin-spring-capstone",
+    "title": "Build and ship a small Kotlin + Spring Boot service",
+    "targetSkillId": 80,
+    "level": "ADVANCED",
+    "estMinutes": 180,
+    "prerequisites": [
+      "spring-problemdetail-errors",
+      "spring-request-validation",
+      "spring-restclient-outbound-calls",
+      "spring-transactions",
+      "testcontainers-integration-tests"
+    ],
+    "resources": [
+      {
+        "title": "Spring Boot tutorials",
+        "url": "https://spring.io/guides/tutorials/rest/"
+      },
+      {
+        "title": "Accessing relational data",
+        "url": "https://spring.io/guides/gs/relational-data-access"
+      }
+    ],
+    "equivalentSkillIds": []
+  }
+]

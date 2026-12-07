@@ -1,0 +1,51 @@
+[
+  {
+    "label": "Kotlin + Spring Boot backend",
+    "type": "STACK",
+    "targetSkillIds": [
+      124,
+      80
+    ]
+  },
+  {
+    "label": "Backend developer on the JVM",
+    "type": "ROLE",
+    "targetSkillIds": [
+      56,
+      80,
+      124,
+      92,
+      14,
+      13,
+      233,
+      377
+    ]
+  },
+  {
+    "label": "Add a REST API to an existing Java service",
+    "type": "PROJECT",
+    "targetSkillIds": [
+      377,
+      80,
+      124
+    ]
+  },
+  {
+    "label": "Move a Java codebase to Kotlin",
+    "type": "STACK",
+    "targetSkillIds": [
+      124,
+      56
+    ]
+  },
+  {
+    "label": "Data-aware service with PostgreSQL",
+    "type": "PROJECT",
+    "targetSkillIds": [
+      92,
+      14,
+      80,
+      13
+    ]
+  }
+]
