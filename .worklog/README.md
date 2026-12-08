@@ -185,7 +185,7 @@ Copy the block below once per decision.
 - **One spec case could not be written literally:** "empty-skills profile returns everything missing" is impossible because `SkillProfile` requires at least one assessed skill (a profile with no skills carries no information). Rather than weaken that invariant, the test uses the weakest profile the type allows - a single rating below the bar - which produces the same outcome: `known` and `skippable` empty, `missing` equal to `required`.
 - **Reality check on the data:** neither Kotlin (124) nor Spring Boot (80) has any children in the current taxonomy, so expanding a goal into descendants is a no-op for the flagship goal and the 35 required steps are exactly the steps that target 124 or 80. The descendant rule is still correct and tested (JavaScript does expand to TypeScript); it is this taxonomy that is shallow.
 - **Agent's role:** the agent wrote the rules, the reason wording and the tests, and insisted on running the analysis against the real 41-step catalog rather than a fixture - which is how the "no descendants under Kotlin" surprise surfaced before it could look like a bug in the endpoint. I asked for the reasons to name skills, because "already covered" is only convincing when it says which skill covered it.
-- **Commits:** ``
+- **Commits:** `d57ec4e`
 - **Looking back:**
 
 ---
