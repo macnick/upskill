@@ -202,7 +202,7 @@ Copy the block below once per decision.
 - **Day math:** `ceil(totalMinutes / minutesPerDay)` in integer arithmetic, computed as `(total + perDay - 1) / perDay`. Rounded *up* because telling someone a 2.1-day path takes 2 days under-sets the commitment; `minutesPerDay` is bounded to 5..480 by `LearningGoal`, so the divisor can never be zero and no guard is needed.
 - **No endpoint in this slice:** the brief caps this feature at a pure function plus `@Component`. The path will be exposed once the model-planned planner exists, so both planners can share one controller and one `source` decision instead of inventing a route now that the next step has to bend.
 - **Agent's role:** the agent proposed Kahn with a priority queue over the naive DFS ordering, and insisted on testing against the shipped catalog rather than only a synthetic fixture - which is what surfaced the 14 out-of-order prerequisites. It also caught that `GapResult` carries lists a caller could hand over in any order and made the output independent of input order, then proved it with a test that reverses every input list and asserts the same path.
-- **Commits:** ``
+- **Commits:** `fec709e`
 - **Looking back:**
 
 ---
