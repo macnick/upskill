@@ -35,6 +35,8 @@ dependencies {
     developmentOnly("org.springframework.boot:spring-boot-devtools")
     runtimeOnly("com.h2database:h2")
     testImplementation("org.springframework.boot:spring-boot-starter-test")
+    // Brings @WebMvcTest; in Boot 4 it is no longer part of spring-boot-starter-test.
+    testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
     testImplementation("io.mockk:mockk:1.14.13")
     testImplementation("com.ninja-squad:springmockk:5.0.1")
     testImplementation("org.jetbrains.kotlin:kotlin-test-junit5")

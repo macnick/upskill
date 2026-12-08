@@ -1,0 +1,15 @@
+-- One row per skill profile aggregate. The goal's target ids are a CSV column and the assessed
+-- skills are a JSON column: a profile is always read whole, so child tables would only add joins
+-- we could never avoid (see Decision D7).
+--
+-- Identifiers are quoted because Spring Data JDBC quotes them in the SQL it generates while H2
+-- folds unquoted names to upper case, so an unquoted skill_profiles would never be matched.
+CREATE TABLE IF NOT EXISTS "skill_profiles" (
+    "id" VARCHAR(36) NOT NULL PRIMARY KEY,
+    "created_at" TIMESTAMP WITH TIME ZONE NOT NULL,
+    "goal_type" VARCHAR(16) NOT NULL,
+    "goal_label" VARCHAR(200) NOT NULL,
+    "goal_target_skill_ids" VARCHAR(200) NOT NULL,
+    "goal_minutes_per_day" INTEGER NOT NULL,
+    "skills_json" CLOB NOT NULL
+);
