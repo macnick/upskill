@@ -190,6 +190,23 @@ Copy the block below once per decision.
 
 ---
 
+### D10. Fallback path order: pruned prerequisite graph, catalog position as the tie-break
+
+- **When:** day 3
+- **Area:** path planning, algorithms
+- **Context:** gap analysis says *what* is missing but not *in what order*. A path has to obey `prerequisites`, and the 41-step catalog is ordered beginner-to-advanced rather than topologically, so the two orders genuinely conflict. The planner also has to state a duration, which only the learner's `minutesPerDay` can turn into days.
+- **Options considered:** for ordering, (a) trust catalog order and hope it respects prerequisites, (b) topological sort with an arbitrary ready set, (c) topological sort with ties broken by catalog position. For prerequisites the learner already has, (d) treat them as unsatisfied placeholder steps, (e) treat them as satisfied and drop the edge. For the output, (f) full step objects or (g) step ids plus totals.
+- **Choice:** (c) + (e) + (g). Kahn's algorithm with the ready set as a priority queue keyed on catalog index; edges kept only where both ends are `missing`; the path is step ids, with skipped steps carried as the gap analysis' own `GapStep` values so the reasons survive.
+- **Why (c) and not (b):** a deterministic tool must give the same answer twice without a cache, and "ties broken by catalog order" only means something if the ready set is kept in a defined order - `HashSet` iteration would let the output drift between runs while every assertion still passed. Catalog index is unique per step, so there is never a genuine tie and no second tie-break is needed. Why (e): a step the learner knows, one the catalog lets them skip, and one the goal never asked for are all done as far as ordering is concerned; emitting known steps as placeholders would put content in the path the learner must not do. Pruning to missing-to-missing edges is also what makes the sort safe - removing nodes from a DAG cannot create a cycle, so there is no stall to handle (the `check` on the result size is a tripwire, not a branch). Why (g): the catalog is the single source of step content; duplicating titles and URLs into the path invites the two to disagree.
+- **What running it revealed:** plain catalog order is *not* a valid path. 14 of 41 steps have a prerequisite that appears later in the catalog (e.g. `kotlin-collections-basics` at position 5 needs `kotlin-functions-and-lambdas` at position 8), and the topological sort moves 25 of the 41 positions. Had I eyeballed the fixture instead of running the real catalog, option (a) would have looked fine and shipped a path that tells people to learn collections before lambdas. The independent reimplementation in the worklog session was what confirmed the 25 moves were the sort working rather than a bug.
+- **Day math:** `ceil(totalMinutes / minutesPerDay)` in integer arithmetic, computed as `(total + perDay - 1) / perDay`. Rounded *up* because telling someone a 2.1-day path takes 2 days under-sets the commitment; `minutesPerDay` is bounded to 5..480 by `LearningGoal`, so the divisor can never be zero and no guard is needed.
+- **No endpoint in this slice:** the brief caps this feature at a pure function plus `@Component`. The path will be exposed once the model-planned planner exists, so both planners can share one controller and one `source` decision instead of inventing a route now that the next step has to bend.
+- **Agent's role:** the agent proposed Kahn with a priority queue over the naive DFS ordering, and insisted on testing against the shipped catalog rather than only a synthetic fixture - which is what surfaced the 14 out-of-order prerequisites. It also caught that `GapResult` carries lists a caller could hand over in any order and made the output independent of input order, then proved it with a test that reverses every input list and asserts the same path.
+- **Commits:** ``
+- **Looking back:**
+
+---
+
 ## Anything else
 
 Optional: known limitations, shortcuts you took because of the five-day window, or what you'd build next.
