@@ -153,7 +153,7 @@ Copy the block below once per decision.
 - **Why:** every read of an aggregate costs one row and zero joins, so the child table buys nothing and adds a second table plus a position column to maintain. It also keeps the domain the sole owner of the aggregate: the entity is a flat row, and validation lives in the domain types rather than being re-implemented per child row. Trade-off: I cannot index or query individual assessments in SQL. If a later feature needs "which profiles know Kotlin", that becomes a new decision (a projection table then, not a rewrite).
 - **Two traps this ran into:** the service assigns the id, so Spring Data treats the entity as already persisted and `save` issues an UPDATE against zero rows — the repository calls `JdbcAggregateTemplate.insert` explicitly instead. And Spring Data JDBC quotes identifiers while H2 folds unquoted names to upper case, so `schema.sql` declares every identifier quoted or nothing matches at runtime.
 - **Agent's role:** the agent proposed the single-row shape and the explicit `insert`; I asked it to keep both traps in code comments so the next reader does not "simplify" them back into bugs. It found the H2 quoting failure only by running the integration test, which is why the slice is not considered done until `./gradlew check` is green.
-- **Commits:** `(next)`
+- **Commits:** `35742cd`
 - **Looking back:**
 
 ---
@@ -167,7 +167,7 @@ Copy the block below once per decision.
 - **Choice:** (c), with responses read as JSON trees (`ParameterizedTypeReference<Map<String, Any?>>`) instead of deserialising into the response DTOs.
 - **Why:** the repo rule is RestClient and never RestTemplate, so keeping the client on the RestTemplate lineage for tests only would be the one place the codebase contradicts itself, and `WebTestClient` pulls in the reactive stack we deliberately left out of Boot (no WebFlux). Reading the responses as trees means the assertions test the JSON contract the UI actually receives rather than coupling the test to our own DTO classes, which would also require Boot's Jackson converters to be registered in the test client. Trade-off: assertions read `body["goalLabel"]` instead of `body.goalLabel`, which is slightly less type-safe.
 - **Agent's role:** the agent hit the missing-bean failure, inspected the Boot 4 `resttestclient` jar rather than guessing at an import, and proposed RestClient; I chose the tree-shaped assertions so the test pins the wire format.
-- **Commits:** `(next)`
+- **Commits:** `35742cd`
 - **Looking back:**
 
 ---
