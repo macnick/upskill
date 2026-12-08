@@ -4,6 +4,8 @@ import com.proxify.upskill.skills.catalog.GoalLoader
 import com.proxify.upskill.skills.catalog.GoalPresetCatalog
 import com.proxify.upskill.skills.catalog.SkillTaxonomy
 import com.proxify.upskill.skills.catalog.SkillTaxonomyLoader
+import com.proxify.upskill.skills.catalog.StepCatalog
+import com.proxify.upskill.skills.catalog.StepCatalogLoader
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import java.time.Clock
@@ -15,6 +17,9 @@ import java.time.Clock
 class CatalogConfig {
     @Bean
     fun skillTaxonomy(loader: SkillTaxonomyLoader): SkillTaxonomy = loader.load()
+
+    @Bean
+    fun stepCatalog(loader: StepCatalogLoader): StepCatalog = loader.load()
 
     @Bean
     fun goalPresetCatalog(loader: GoalLoader): GoalPresetCatalog = GoalPresetCatalog(loader.load())

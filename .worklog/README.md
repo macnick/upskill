@@ -172,6 +172,24 @@ Copy the block below once per decision.
 
 ---
 
+### D9. Gap analysis: level 3 as the mastery bar, taxonomy ancestors as free coverage
+
+- **When:** day 3
+- **Area:** gap analysis, domain
+- **Context:** capability 2 has to say, without calling an LLM, which curriculum steps a profile still needs. The profile stores self-assessed levels 1-5 and the taxonomy stores "narrower than" edges, so two levers decide the answer: how good you have to be to count as knowing something, and whether knowing a narrow skill counts as knowing the broader one above it.
+- **Options considered:** for the mastery bar, (a) level 3 of 5, (b) level 4 ("professional"), (c) no bar - any rating counts. For coverage, (d) only the exact skill the step targets, (e) reuse `SkillTaxonomy.covered`, so Spring Boot also implies Java, (f) treat any rating of a related skill as coverage.
+- **Choice:** (a) plus (e), with `equivalentSkillIds` (D6) as the separate mechanism that lets a *different* skill cover a step. A step is `known` when its own target skill is covered, `skippable` when only an equivalent is covered, and `missing` otherwise.
+- **Why:** level 3 reads as "I can work in it unsupervised", which is the honest point at which sitting through a beginner step is a waste of an evening; a lower bar skips too much and a higher one makes the tool look useless to experienced developers who are only switching language. Ancestor widening is not a choice so much as the meaning of the taxonomy: rating Spring Boot 4 and being told to learn Java is the single most embarrassing output this feature could produce. Keeping equivalents separate from ancestors matters because they are a *catalog* judgement (`Python` covers a Kotlin collection step) rather than a *taxonomy* fact, and it produces a different, more useful reason string. Trade-off: the level-3 bar is a constant, not a setting; if playtesters disagree it should become a per-profile knob, which is a new decision.
+- **Reasons are domain output.** `GapStep(stepId, reason)` rejects a blank reason in its `init`, so "every item has a human-readable reason" is structural rather than a test that could be forgotten. Reasons are written by a dedicated `GapReasons` helper that quotes the *specific* assessment that fired a rule (`You rate Spring Boot (implies Java) 4/5`) instead of listing every skill that could have. `required` is phrased from the goal ("Your goal targets Kotlin") rather than from the learner, so a step can appear in `required` and `known` at once without the two sentences contradicting each other.
+- **Purity:** `GapAnalysisService` holds no mutable state and touches nothing but the taxonomy, the catalog and the profile it is given, so all ten tests are plain constructor calls - no storage, no clock, no mocks. `GET /api/profiles/{id}/gaps` recomputes on every call and persists nothing, which keeps the result honest when the catalog files change.
+- **One spec case could not be written literally:** "empty-skills profile returns everything missing" is impossible because `SkillProfile` requires at least one assessed skill (a profile with no skills carries no information). Rather than weaken that invariant, the test uses the weakest profile the type allows - a single rating below the bar - which produces the same outcome: `known` and `skippable` empty, `missing` equal to `required`.
+- **Reality check on the data:** neither Kotlin (124) nor Spring Boot (80) has any children in the current taxonomy, so expanding a goal into descendants is a no-op for the flagship goal and the 35 required steps are exactly the steps that target 124 or 80. The descendant rule is still correct and tested (JavaScript does expand to TypeScript); it is this taxonomy that is shallow.
+- **Agent's role:** the agent wrote the rules, the reason wording and the tests, and insisted on running the analysis against the real 41-step catalog rather than a fixture - which is how the "no descendants under Kotlin" surprise surfaced before it could look like a bug in the endpoint. I asked for the reasons to name skills, because "already covered" is only convincing when it says which skill covered it.
+- **Commits:** ``
+- **Looking back:**
+
+---
+
 ## Anything else
 
 Optional: known limitations, shortcuts you took because of the five-day window, or what you'd build next.
