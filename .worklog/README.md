@@ -220,6 +220,22 @@ Copy the block below once per decision.
 - **Commits:** `e6e5402`
 - **Looking back:**
 
+### D12. Progress gates on prerequisites inside the path, not on the whole catalog
+
+- **When:** day 3
+- **Area:** progress, API semantics
+- **Context:** marking a step DONE is trivial on its own; deciding *when* it may be marked is not. Every step has catalog `prerequisites`, but the planner deliberately drops steps the learner was cleared of or never needed (D10), so a path is a *subset* of the graph. A completion rule that ignored prerequisites would let a learner finish the capstone first and make the progress numbers meaningless; a rule that demanded every catalog prerequisite be DONE would demand statuses for steps the learner was never given.
+- **Options considered:** for gating, (a) check no prerequisites, (b) check all catalog prerequisites are DONE, (c) check only prerequisites that are scheduled in this path. For the report, (d) percent rounded half-up, (e) percent floored, (f) percent floored plus an explicit `complete` flag. And for a step that is already DONE, (g) answer 409 or (h) answer 200 with unchanged state.
+- **Choice:** (c) + (f) + (h). A step is completable when every *in-path* prerequisite is DONE; `percent` is `floor`, and `complete` is the only finished signal; repeating a completion is a no-op that writes nothing.
+- **Why (c):** the 7/29 measurement. For a Python developer at level 4 targeting Kotlin plus Spring Boot, the path is 29 steps and **7 of them have a prerequisite that is not in the path** - five behind steps the learner was cleared of by `equivalentSkillIds` (`spring-json-serialization` behind `spring-web-controllers`, `kotlin-spring-capstone` behind `spring-restclient-outbound-calls`, and three more) and two behind steps the goal never required (`sql-foundations`, `docker-for-local-development`). Under option (b) those 7 can never be completed, so **no learner could ever reach 100%** - the capstone being permanently locked is the worst version of this bug. Option (c) is consistent with D10, which already treats off-path prerequisites as satisfied when ordering; progress and planning must use one rule or they disagree about what "ready" means.
+- **Why (f) and not (d):** floor is the only rounding that keeps `percent < 100` true whenever a step is left (`done * 100 / total` cannot reach 100 while `done < total`), and 28 of 29 done therefore reads 96%, not a rounded 97%. Rounding would cross 100 before the last step on a larger path (at 199 of 200), and a report that shows 100% while it still lists TODO steps forces the client to distrust its own numbers. So `percent` is floored and `complete` carries the truth. `nextStep` is null in two different situations and `complete` is what tells them apart: `true` means finished, `false` means steps remain but none is reachable. That second case cannot occur for a planner-produced path - the graph is acyclic - but the report says so explicitly rather than leaving a bare null to be guessed at.
+- **Why (h):** a POST with no body that states "this happened" is not undone by a lost response, so a retry should succeed. Returning 200 plus the unchanged path is idempotent in the HTTP sense, and skipping the write means re-completing cannot churn `updatedAt` or the row.
+- **A DONE step is never reported blocked**, even if a prerequisite is somehow TODO. Status is checked before blockers. The alternative lists a step as both done and blocked, which a UI renders as a contradiction.
+- **One handler for the whole family:** detekt caps a class at 11 functions and the shared `ApiExceptionHandler` was already at 10. Rather than raise the limit or split the advice (step 3 committed to *one* advice returning `ProblemDetail`), the two progress failures are `@ExceptionHandler(ProgressException::class)` with an exhaustive `when`. Both ids every response names live on the sealed base, so a third failure is a compile error until it is handled - the limit stays, and the constraint does the work.
+- **Agent's role:** I wrote the strict version first and it passed all its own tests. The agent went and computed the real path for the real catalog, found the 7 locked steps, and reframed the decision as "which prerequisites are *in scope*" instead of "how do we check prerequisites". It also caught that the completion response should be the path rather than the report, because the caller's question after a POST is "did my step change".
+- **Commits:** pending
+- **Looking back:**
+
 ---
 
 ## Anything else

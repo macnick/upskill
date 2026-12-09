@@ -4,6 +4,9 @@ import com.proxify.upskill.skills.path.PathNotFoundException
 import com.proxify.upskill.skills.profile.DuplicateSkillIdsException
 import com.proxify.upskill.skills.profile.ProfileNotFoundException
 import com.proxify.upskill.skills.profile.UnknownSkillException
+import com.proxify.upskill.skills.progress.PrerequisitesIncompleteException
+import com.proxify.upskill.skills.progress.ProgressException
+import com.proxify.upskill.skills.progress.StepNotFoundException
 import org.springframework.http.HttpStatus
 import org.springframework.http.ProblemDetail
 import org.springframework.http.converter.HttpMessageNotReadableException
@@ -77,6 +80,39 @@ class ApiExceptionHandler {
             type = PATH_NOT_FOUND_TYPE,
         ).withProperty("profileId", exception.profileId.toString())
 
+    /**
+     * Progress failures: a step that is not in this profile's path (404), and a step the path is not
+     * ready for yet (409).
+     *
+     * One handler for the sealed family rather than one per subclass: these are two ways of saying the
+     * same thing about the same resource, and the exhaustive `when` means a third failure cannot be
+     * added to [ProgressException] without a compile error here.
+     *
+     * The second case is a 409 and not a 400 because the request itself is well-formed and the step
+     * exists - it is the state of the path that makes it unacceptable right now - and `pendingStepIds`
+     * names what to finish first, which is what a client needs in order to retry usefully.
+     */
+    @ExceptionHandler(ProgressException::class)
+    fun handleProgress(exception: ProgressException): ProblemDetail =
+        when (exception) {
+            is StepNotFoundException ->
+                problem(
+                    status = HttpStatus.NOT_FOUND,
+                    title = "Step not found",
+                    detail = exception.messageOr("No such step in this path"),
+                    type = STEP_NOT_FOUND_TYPE,
+                )
+
+            is PrerequisitesIncompleteException ->
+                problem(
+                    status = HttpStatus.CONFLICT,
+                    title = "Prerequisites not complete",
+                    detail = exception.messageOr("Complete the prerequisite steps first"),
+                    type = PREREQUISITES_INCOMPLETE_TYPE,
+                ).withProperty("pendingStepIds", exception.pendingStepIds)
+        }.withProperty("profileId", exception.profileId.toString())
+            .withProperty("stepId", exception.stepId)
+
     /** Unparseable JSON or an unknown enum value; the detail is kept generic on purpose. */
     @ExceptionHandler(HttpMessageNotReadableException::class)
     fun handleUnreadable(exception: HttpMessageNotReadableException): ProblemDetail =
@@ -121,6 +157,8 @@ class ApiExceptionHandler {
         private const val DUPLICATE_SKILL_TYPE = "https://upskill.dev/problems/duplicate-skill"
         private const val PROFILE_NOT_FOUND_TYPE = "https://upskill.dev/problems/profile-not-found"
         private const val PATH_NOT_FOUND_TYPE = "https://upskill.dev/problems/path-not-found"
+        private const val STEP_NOT_FOUND_TYPE = "https://upskill.dev/problems/step-not-found"
+        private const val PREREQUISITES_INCOMPLETE_TYPE = "https://upskill.dev/problems/prerequisites-incomplete"
         private const val MALFORMED_TYPE = "https://upskill.dev/problems/malformed-request-body"
     }
 }
