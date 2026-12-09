@@ -233,7 +233,7 @@ Copy the block below once per decision.
 - **A DONE step is never reported blocked**, even if a prerequisite is somehow TODO. Status is checked before blockers. The alternative lists a step as both done and blocked, which a UI renders as a contradiction.
 - **One handler for the whole family:** detekt caps a class at 11 functions and the shared `ApiExceptionHandler` was already at 10. Rather than raise the limit or split the advice (step 3 committed to *one* advice returning `ProblemDetail`), the two progress failures are `@ExceptionHandler(ProgressException::class)` with an exhaustive `when`. Both ids every response names live on the sealed base, so a third failure is a compile error until it is handled - the limit stays, and the constraint does the work.
 - **Agent's role:** I wrote the strict version first and it passed all its own tests. The agent went and computed the real path for the real catalog, found the 7 locked steps, and reframed the decision as "which prerequisites are *in scope*" instead of "how do we check prerequisites". It also caught that the completion response should be the path rather than the report, because the caller's question after a POST is "did my step change".
-- **Commits:** pending
+- **Commits:** `ce6857a`
 - **Looking back:**
 
 ---
