@@ -217,7 +217,7 @@ Copy the block below once per decision.
 - **Two traps the D7 row already taught:** the aggregate id is assigned by the caller, so `template.save` cannot tell new from existing - the repository deletes then inserts. And `schema.sql` must quote every identifier or H2's case folding means the generated SQL never matches.
 - **Test that would otherwise be missing:** `PathRepositoryTest` round-trips a `DONE` status through H2 and asserts equality. Every other test in the feature would still pass against a repository that reset statuses to TODO on read, and progress is the one thing a path stores that cannot be recomputed - so this is the test that pins persistence, not the endpoint tests.
 - **Agent's role:** the agent proposed storing only per-learner fields after noticing the catalog is a bean already available at read time; I agreed because a path that snapshots catalog fields would need a migration every time the catalog changes. It insisted on the `DONE` round-trip test before the feature was called done, which is what makes me confident the next step starts on solid ground.
-- **Commits:** ``
+- **Commits:** `e6e5402`
 - **Looking back:**
 
 ---
