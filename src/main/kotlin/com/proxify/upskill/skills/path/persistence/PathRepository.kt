@@ -1,0 +1,111 @@
+package com.proxify.upskill.skills.path.persistence
+
+import com.proxify.upskill.skills.path.PathSource
+import com.proxify.upskill.skills.path.ScheduledStep
+import com.proxify.upskill.skills.path.SkippedStep
+import com.proxify.upskill.skills.path.StepStatus
+import com.proxify.upskill.skills.path.StoredPath
+import org.springframework.data.jdbc.core.JdbcAggregateTemplate
+import org.springframework.stereotype.Repository
+import tools.jackson.core.JacksonException
+import tools.jackson.core.type.TypeReference
+import tools.jackson.databind.json.JsonMapper
+import java.util.UUID
+
+/**
+ * Stores at most one learning path per profile, as a single row.
+ *
+ * A path is always read whole and never queried by step, so the step list lives in a JSON column
+ * beside the totals - the same shape as the profile row (Decision D7), with the same consequence:
+ * individual steps cannot be selected in SQL. Marking progress one step at a time will want that,
+ * and that is the moment the JSON column becomes a child table.
+ */
+@Repository
+class PathRepository(
+    private val template: JdbcAggregateTemplate,
+    private val mapper: JsonMapper,
+) {
+    /**
+     * Replaces any path already stored for this profile.
+     *
+     * Delete-then-insert rather than `save`: the caller assigns the id, so Spring Data cannot tell a
+     * new aggregate from an existing one (the trap recorded in D7), and a re-plan discards the old
+     * row anyway.
+     */
+    fun save(path: StoredPath): StoredPath {
+        template.deleteById(path.profileId, SkillPathEntity::class.java)
+        template.insert(path.toEntity(mapper))
+        return path
+    }
+
+    fun findById(profileId: UUID): StoredPath? {
+        val entity = template.findById(profileId, SkillPathEntity::class.java)
+        return entity?.toDomain(mapper)
+    }
+}
+
+/** Wire shape of a scheduled step: only what is specific to this learner's path. */
+private data class ScheduledStepRecord(
+    val stepId: String,
+    val why: String,
+    val status: String,
+)
+
+private data class SkippedRecord(
+    val stepId: String,
+    val reason: String,
+)
+
+private val STEPS_TYPE: TypeReference<List<ScheduledStepRecord>> =
+    object : TypeReference<List<ScheduledStepRecord>>() {}
+
+private val SKIPPED_TYPE: TypeReference<List<SkippedRecord>> = object : TypeReference<List<SkippedRecord>>() {}
+
+internal fun SkillPathEntity.toDomain(mapper: JsonMapper): StoredPath {
+    val stepRecords: List<ScheduledStepRecord> = decode(mapper, stepsJson, STEPS_TYPE, "steps")
+    val skippedRecords: List<SkippedRecord> = decode(mapper, skippedJson, SKIPPED_TYPE, "skipped")
+    return StoredPath(
+        profileId = profileId,
+        createdAt = createdAt,
+        source = PathSource.valueOf(source),
+        totalMinutes = totalMinutes,
+        estimatedDays = estimatedDays,
+        steps = stepRecords.map { ScheduledStep(it.stepId, it.why, StepStatus.valueOf(it.status)) },
+        skipped = skippedRecords.map { SkippedStep(it.stepId, it.reason) },
+    )
+}
+
+internal fun StoredPath.toEntity(mapper: JsonMapper): SkillPathEntity =
+    SkillPathEntity(
+        profileId = profileId,
+        createdAt = createdAt,
+        source = source.name,
+        totalMinutes = totalMinutes,
+        estimatedDays = estimatedDays,
+        stepsJson = encode(mapper, steps.map { ScheduledStepRecord(it.stepId, it.why, it.status.name) }, "steps"),
+        skippedJson = encode(mapper, skipped.map { SkippedRecord(it.stepId, it.reason) }, "skipped"),
+    )
+
+/** A row we cannot read is a server fault rather than a client error, so Jackson failures are 500s. */
+private fun <T> decode(
+    mapper: JsonMapper,
+    json: String,
+    type: TypeReference<T>,
+    what: String,
+): T =
+    try {
+        mapper.readValue(json, type)
+    } catch (e: JacksonException) {
+        error("unable to read stored $what: ${e.message}")
+    }
+
+private fun encode(
+    mapper: JsonMapper,
+    value: Any,
+    what: String,
+): String =
+    try {
+        mapper.writeValueAsString(value)
+    } catch (e: JacksonException) {
+        error("unable to serialize $what: ${e.message}")
+    }

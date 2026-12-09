@@ -205,6 +205,21 @@ Copy the block below once per decision.
 - **Commits:** `fec709e`
 - **Looking back:**
 
+### D11. Path storage: one row per profile, storing only what is specific to the learner
+
+- **When:** day 3
+- **Area:** path persistence, API
+- **Context:** a generated path has to survive a restart, and the API has to answer "what is my path" without the client tracking an id. A path is an ordered list of steps that will grow a per-step `status` next (progress checks), and each step already has title, minutes, prerequisites and links sitting in the step catalog. What to persist, and where the path's identity comes from, both had to be decided before the progress feature could be built.
+- **Options considered:** for identity, (a) a path id the client must remember, (b) the profile id *is* the path key, one current path per profile. For shape, (c) one row per step, (d) one row per profile with the step list as JSON (extending D7). For content, (e) snapshot the full step (title, minutes, resources) into the row, or (f) store only per-learner state (`why`, `status`) and join the rest from the catalog on read.
+- **Choice:** (b) + (d) + (f). `skill_paths` is keyed by `profile_id`, so `POST/GET /api/profiles/{id}/path` needs no path id; steps and skips are JSON columns; each step persists just its id, its gap-analysis reason and its status.
+- **Why (b):** for a five-day product a profile has one current path, and making the client carry a second identifier to answer "what should I be doing" is self-inflicted. Re-planning overwrites, which is exactly right for a "path" and wrong only if history is wanted - that becomes its own table and its own decision. Why (d): same reasoning as D7 (a path is always read whole, never queried step-by-step) and it keeps the two tables one pattern apart rather than two. Why (f): title, minutes, prerequisites and links belong to the catalog and are already injectable; storing them duplicates them and lets them rot out of sync when a catalog edit lands. Only `why` is stored even though it is computed, because it is the surviving record of *this learner's* gap analysis - the profile can change underneath, and "why is this in my path" needs an answer.
+- **POST semantics:** POST recomputes from the profile and returns it, and every step starts TODO. A stored path is never patched in place, so it cannot drift from the profile that produced it; the cost is that re-planning after partial progress is currently lossy. That is acceptable now, and progress-preserving re-planning is the obvious next decision (match old statuses onto retained step ids, drop statuses for steps that fell out).
+- **Two traps the D7 row already taught:** the aggregate id is assigned by the caller, so `template.save` cannot tell new from existing - the repository deletes then inserts. And `schema.sql` must quote every identifier or H2's case folding means the generated SQL never matches.
+- **Test that would otherwise be missing:** `PathRepositoryTest` round-trips a `DONE` status through H2 and asserts equality. Every other test in the feature would still pass against a repository that reset statuses to TODO on read, and progress is the one thing a path stores that cannot be recomputed - so this is the test that pins persistence, not the endpoint tests.
+- **Agent's role:** the agent proposed storing only per-learner fields after noticing the catalog is a bean already available at read time; I agreed because a path that snapshots catalog fields would need a migration every time the catalog changes. It insisted on the `DONE` round-trip test before the feature was called done, which is what makes me confident the next step starts on solid ground.
+- **Commits:** ``
+- **Looking back:**
+
 ---
 
 ## Anything else

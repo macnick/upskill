@@ -13,3 +13,17 @@ CREATE TABLE IF NOT EXISTS "skill_profiles" (
     "goal_minutes_per_day" INTEGER NOT NULL,
     "skills_json" CLOB NOT NULL
 );
+
+-- One row per profile's generated learning path, keyed by profile so a profile has at most one.
+-- The ordered step list and the skipped list are JSON columns for the same reason as the profile
+-- row's skills_json (Decision D7); re-planning overwrites the row. Quoted identifiers for the
+-- same H2 folding reason.
+CREATE TABLE IF NOT EXISTS "skill_paths" (
+    "profile_id" VARCHAR(36) NOT NULL PRIMARY KEY,
+    "created_at" TIMESTAMP WITH TIME ZONE NOT NULL,
+    "source" VARCHAR(16) NOT NULL,
+    "total_minutes" INTEGER NOT NULL,
+    "estimated_days" INTEGER NOT NULL,
+    "steps_json" CLOB NOT NULL,
+    "skipped_json" CLOB NOT NULL
+);

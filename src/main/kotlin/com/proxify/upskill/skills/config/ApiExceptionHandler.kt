@@ -1,5 +1,6 @@
 package com.proxify.upskill.skills.config
 
+import com.proxify.upskill.skills.path.PathNotFoundException
 import com.proxify.upskill.skills.profile.DuplicateSkillIdsException
 import com.proxify.upskill.skills.profile.ProfileNotFoundException
 import com.proxify.upskill.skills.profile.UnknownSkillException
@@ -66,6 +67,16 @@ class ApiExceptionHandler {
             type = PROFILE_NOT_FOUND_TYPE,
         ).withProperty("profileId", exception.profileId.toString())
 
+    /** No generated path for the requested profile. */
+    @ExceptionHandler(PathNotFoundException::class)
+    fun handlePathNotFound(exception: PathNotFoundException): ProblemDetail =
+        problem(
+            status = HttpStatus.NOT_FOUND,
+            title = "Path not found",
+            detail = exception.messageOr("No learning path generated yet"),
+            type = PATH_NOT_FOUND_TYPE,
+        ).withProperty("profileId", exception.profileId.toString())
+
     /** Unparseable JSON or an unknown enum value; the detail is kept generic on purpose. */
     @ExceptionHandler(HttpMessageNotReadableException::class)
     fun handleUnreadable(exception: HttpMessageNotReadableException): ProblemDetail =
@@ -109,6 +120,7 @@ class ApiExceptionHandler {
         private const val UNKNOWN_SKILL_TYPE = "https://upskill.dev/problems/unknown-skill"
         private const val DUPLICATE_SKILL_TYPE = "https://upskill.dev/problems/duplicate-skill"
         private const val PROFILE_NOT_FOUND_TYPE = "https://upskill.dev/problems/profile-not-found"
+        private const val PATH_NOT_FOUND_TYPE = "https://upskill.dev/problems/path-not-found"
         private const val MALFORMED_TYPE = "https://upskill.dev/problems/malformed-request-body"
     }
 }
