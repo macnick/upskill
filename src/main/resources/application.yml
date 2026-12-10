@@ -1,0 +1,26 @@
+# Application configuration. LLM settings come from the environment so that no key is ever
+# committed; the placeholders only supply non-secret defaults.
+spring:
+  application:
+    name: UpSkill
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+
+upskill:
+  llm:
+    # OpenRouter's OpenAI-compatible endpoint. ${LLM_API_KEY} is the documented name; the
+    # nested fallback accepts the OPENROUTER_API_KEY this project's local .env already uses.
+    base-url: ${LLM_BASE_URL:https://openrouter.ai/api/v1}
+    api-key: ${LLM_API_KEY:${OPENROUTER_API_KEY:}}
+    # A no-cost model so a fresh checkout can call the API without paying for a key tier.
+    model: ${LLM_MODEL:nvidia/nemotron-3.5-lightning:free}
+    connect-timeout: PT5S
+    read-timeout: PT60S
+    max-retries: 1
