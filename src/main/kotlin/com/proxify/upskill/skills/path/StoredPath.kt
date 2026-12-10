@@ -1,5 +1,6 @@
 package com.proxify.upskill.skills.path
 
+import com.proxify.upskill.skills.profile.LearningGoal
 import java.time.Instant
 import java.util.UUID
 
@@ -31,8 +32,12 @@ data class SkippedStep(
  * A generated learning path as stored for a profile.
  *
  * One path per profile, so `GET /api/profiles/{id}/path` is unambiguous and generating replaces the
- * previous attempt. Preserving progress across a re-plan would need history rows of its own and is
- * a separate decision.
+ * previous attempt.
+ *
+ * [minutesPerDay] is the pace [estimatedDays] was computed at, stored rather than re-read from the
+ * profile because re-planning can change the pace without changing the profile (Decision D13).
+ * [replanNote] records what the last re-plan changed and is null for a path that has never been
+ * re-planned.
  */
 data class StoredPath(
     val profileId: UUID,
@@ -40,6 +45,8 @@ data class StoredPath(
     val source: PathSource,
     val totalMinutes: Int,
     val estimatedDays: Int,
+    val minutesPerDay: Int,
+    val replanNote: String?,
     val steps: List<ScheduledStep>,
     val skipped: List<SkippedStep>,
 ) {
@@ -48,5 +55,10 @@ data class StoredPath(
         require(skipped.distinctBy { it.stepId }.size == skipped.size) { "Stored path has duplicate skipped steps" }
         require(totalMinutes >= 0) { "totalMinutes must not be negative, was $totalMinutes" }
         require(estimatedDays >= 0) { "estimatedDays must not be negative, was $estimatedDays" }
+        require(minutesPerDay in LearningGoal.MIN_MINUTES_PER_DAY..LearningGoal.MAX_MINUTES_PER_DAY) {
+            "minutesPerDay must be in ${LearningGoal.MIN_MINUTES_PER_DAY}..${LearningGoal.MAX_MINUTES_PER_DAY}, " +
+                "was $minutesPerDay"
+        }
+        require(replanNote == null || replanNote.isNotBlank()) { "replanNote must be null or non-blank" }
     }
 }

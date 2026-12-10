@@ -98,16 +98,4 @@ class FallbackPathPlanner {
         gap: GapResult,
         position: Map<String, Int>,
     ): List<GapStep> = (gap.known + gap.skippable).sortedBy { position.getValue(it.stepId) }
-
-    /**
-     * Whole days at [minutesPerDay], rounded up so a part-day still counts as a day.
-     *
-     * Integer ceil division: adding `minutesPerDay - 1` before dividing pushes any remainder into
-     * the next whole day. [minutesPerDay] is constrained to 5..480 by [LearningGoal], so it is
-     * never zero.
-     */
-    private fun daysNeeded(
-        totalMinutes: Int,
-        minutesPerDay: Int,
-    ): Int = (totalMinutes + minutesPerDay - 1) / minutesPerDay
 }

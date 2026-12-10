@@ -33,8 +33,9 @@ class PathService(
      * Recomputes the path for [profileId], replacing any stored path.
      *
      * Every step starts as [StepStatus.TODO]: generating is not a resume operation, so progress on a
-     * previous attempt is dropped rather than guessed at. The gap analysis reasons are indexed once
-     * so each step gets its own explanation without rescanning the result.
+     * previous attempt is dropped rather than guessed at. The pace returns to the profile's own, since
+     * a fresh plan is a fresh commitment - re-planning is what moves it. The gap analysis reasons are
+     * indexed once so each step gets its own explanation without rescanning the result.
      */
     fun generate(profileId: UUID): StoredPath {
         val profile = profileService.get(profileId)
@@ -49,6 +50,8 @@ class PathService(
                 source = plan.source,
                 totalMinutes = plan.totalMinutes,
                 estimatedDays = plan.estimatedDays,
+                minutesPerDay = profile.goal.minutesPerDay,
+                replanNote = null,
                 steps = plan.steps.map { scheduledStep(it, reasons) },
                 skipped = plan.skipped.map { SkippedStep(stepId = it.stepId, reason = it.reason) },
             ),
@@ -68,6 +71,8 @@ class PathService(
             estimatedDays = path.estimatedDays,
             steps = path.steps.map { stepResponse(it) },
             skipped = path.skipped.map { skippedResponse(it) },
+            minutesPerDay = path.minutesPerDay,
+            replanNote = path.replanNote,
         )
 
     private fun stepResponse(step: ScheduledStep): PathStepResponse {

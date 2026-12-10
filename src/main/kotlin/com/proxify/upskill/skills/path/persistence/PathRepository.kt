@@ -42,6 +42,18 @@ class PathRepository(
         val entity = template.findById(profileId, SkillPathEntity::class.java)
         return entity?.toDomain(mapper)
     }
+
+    /**
+     * Overwrites the stored row of [path] with a single `UPDATE` instead of delete-then-insert.
+     *
+     * Used by re-planning, which re-schedules a path that already exists. Because the step list
+     * lives in a column of this same row, the new order, the pace and the note all land together
+     * and no completed step is ever momentarily absent from the table.
+     */
+    fun update(path: StoredPath): StoredPath {
+        template.update(path.toEntity(mapper))
+        return path
+    }
 }
 
 /** Wire shape of a scheduled step: only what is specific to this learner's path. */
@@ -70,6 +82,8 @@ internal fun SkillPathEntity.toDomain(mapper: JsonMapper): StoredPath {
         source = PathSource.valueOf(source),
         totalMinutes = totalMinutes,
         estimatedDays = estimatedDays,
+        minutesPerDay = minutesPerDay,
+        replanNote = replanNote,
         steps = stepRecords.map { ScheduledStep(it.stepId, it.why, StepStatus.valueOf(it.status)) },
         skipped = skippedRecords.map { SkippedStep(it.stepId, it.reason) },
     )
@@ -82,6 +96,8 @@ internal fun StoredPath.toEntity(mapper: JsonMapper): SkillPathEntity =
         source = source.name,
         totalMinutes = totalMinutes,
         estimatedDays = estimatedDays,
+        minutesPerDay = minutesPerDay,
+        replanNote = replanNote,
         stepsJson = encode(mapper, steps.map { ScheduledStepRecord(it.stepId, it.why, it.status.name) }, "steps"),
         skippedJson = encode(mapper, skipped.map { SkippedRecord(it.stepId, it.reason) }, "skipped"),
     )

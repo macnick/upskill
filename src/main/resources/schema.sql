@@ -18,12 +18,17 @@ CREATE TABLE IF NOT EXISTS "skill_profiles" (
 -- The ordered step list and the skipped list are JSON columns for the same reason as the profile
 -- row's skills_json (Decision D7); re-planning overwrites the row. Quoted identifiers for the
 -- same H2 folding reason.
+-- minutes_per_day is stored rather than re-read from the profile because a re-plan can change the
+-- pace without changing the profile (Decision D13); estimated_days is derived from it and from the
+-- steps still to do. replan_note is null for a path that has never been re-planned.
 CREATE TABLE IF NOT EXISTS "skill_paths" (
     "profile_id" VARCHAR(36) NOT NULL PRIMARY KEY,
     "created_at" TIMESTAMP WITH TIME ZONE NOT NULL,
     "source" VARCHAR(16) NOT NULL,
     "total_minutes" INTEGER NOT NULL,
     "estimated_days" INTEGER NOT NULL,
+    "minutes_per_day" INTEGER NOT NULL,
+    "replan_note" VARCHAR(1000),
     "steps_json" CLOB NOT NULL,
     "skipped_json" CLOB NOT NULL
 );

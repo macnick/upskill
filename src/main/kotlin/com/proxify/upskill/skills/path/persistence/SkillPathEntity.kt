@@ -27,6 +27,10 @@ data class SkillPathEntity(
     val totalMinutes: Int,
     @Column("estimated_days")
     val estimatedDays: Int,
+    @Column("minutes_per_day")
+    val minutesPerDay: Int,
+    @Column("replan_note")
+    val replanNote: String?,
     @Column("steps_json")
     val stepsJson: String,
     @Column("skipped_json")

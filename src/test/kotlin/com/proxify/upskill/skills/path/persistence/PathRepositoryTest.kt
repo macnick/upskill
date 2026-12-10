@@ -32,6 +32,8 @@ class PathRepositoryTest(
                 source = PathSource.FALLBACK,
                 totalMinutes = 130,
                 estimatedDays = 3,
+                minutesPerDay = 45,
+                replanNote = null,
                 steps =
                     listOf(
                         ScheduledStep("a-first", "You have no Kotlin skill at level 3 or above.", StepStatus.DONE),
@@ -56,6 +58,8 @@ class PathRepositoryTest(
                 source = PathSource.FALLBACK,
                 totalMinutes = 45,
                 estimatedDays = 1,
+                minutesPerDay = 30,
+                replanNote = null,
                 steps = listOf(ScheduledStep("old-step", "Old reason.", StepStatus.DONE)),
                 skipped = emptyList(),
             )
@@ -66,6 +70,8 @@ class PathRepositoryTest(
                 source = PathSource.FALLBACK,
                 totalMinutes = 90,
                 estimatedDays = 2,
+                minutesPerDay = 60,
+                replanNote = "Pace changed from 30 to 60 minutes a day.",
                 steps =
                     listOf(
                         ScheduledStep("new-step", "New reason.", StepStatus.TODO),
@@ -81,7 +87,63 @@ class PathRepositoryTest(
     }
 
     @Test
+    fun `updating a path rewrites it in place rather than adding a second row`() {
+        val profileId = UUID.randomUUID()
+        repository.save(
+            StoredPath(
+                profileId = profileId,
+                createdAt = Instant.parse("2025-03-04T09:00:00Z"),
+                source = PathSource.FALLBACK,
+                totalMinutes = 75,
+                estimatedDays = 3,
+                minutesPerDay = 30,
+                replanNote = null,
+                steps = listOf(ScheduledStep("only-step", "Reason.", StepStatus.TODO)),
+                skipped = emptyList(),
+            ),
+        )
+
+        repository.update(
+            StoredPath(
+                profileId = profileId,
+                createdAt = Instant.parse("2025-03-04T09:00:00Z"),
+                source = PathSource.FALLBACK,
+                totalMinutes = 75,
+                estimatedDays = 1,
+                minutesPerDay = 90,
+                replanNote = "Pace changed from 30 to 90 minutes a day.",
+                steps = listOf(ScheduledStep("only-step", "Reason.", StepStatus.TODO)),
+                skipped = emptyList(),
+            ),
+        )
+
+        assertThat(repository.findById(profileId)?.minutesPerDay).isEqualTo(90)
+        assertThat(repository.findById(profileId)?.replanNote).isEqualTo("Pace changed from 30 to 90 minutes a day.")
+    }
+
+    @Test
     fun `a profile with no stored path reads as null`() {
         assertThat(repository.findById(UUID.randomUUID())).isNull()
+    }
+
+    @Test
+    fun `updating a path that does not exist stores nothing`() {
+        val profileId = UUID.randomUUID()
+
+        repository.update(
+            StoredPath(
+                profileId = profileId,
+                createdAt = Instant.parse("2025-03-04T09:00:00Z"),
+                source = PathSource.FALLBACK,
+                totalMinutes = 30,
+                estimatedDays = 1,
+                minutesPerDay = 30,
+                replanNote = "Note.",
+                steps = listOf(ScheduledStep("ghost-step", "Reason.", StepStatus.TODO)),
+                skipped = emptyList(),
+            ),
+        )
+
+        assertThat(repository.findById(profileId)).isNull()
     }
 }

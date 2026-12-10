@@ -138,6 +138,8 @@ private val COMPLETED_PATH: StoredPath =
         source = PathSource.FALLBACK,
         totalMinutes = 60,
         estimatedDays = 2,
+        minutesPerDay = 30,
+        replanNote = null,
         steps = listOf(STEP),
         skipped = emptyList(),
     )
@@ -162,6 +164,8 @@ private val COMPLETED_RESPONSE: PathResponse =
                 ),
             ),
         skipped = emptyList(),
+        minutesPerDay = 30,
+        replanNote = null,
     )
 
 private val IN_PROGRESS =

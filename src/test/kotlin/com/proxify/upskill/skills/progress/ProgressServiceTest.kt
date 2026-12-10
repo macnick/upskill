@@ -46,6 +46,8 @@ class ProgressServiceTest {
             source = PathSource.FALLBACK,
             totalMinutes = scheduled.sumOf { MINUTES.getValue(it) },
             estimatedDays = 1,
+            minutesPerDay = 60,
+            replanNote = null,
             steps =
                 scheduled.map { stepId ->
                     val status = if (stepId in done) StepStatus.DONE else StepStatus.TODO
