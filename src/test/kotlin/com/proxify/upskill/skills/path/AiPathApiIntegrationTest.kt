@@ -7,6 +7,8 @@ import com.proxify.upskill.skills.llm.LlmClient
 import com.proxify.upskill.skills.llm.LlmFailureKind
 import com.proxify.upskill.skills.llm.LlmResult
 import com.proxify.upskill.skills.profile.ProfileService
+import com.proxify.upskill.skills.support.JSON_OBJECT_TYPE
+import com.proxify.upskill.skills.support.JsonObject
 import io.mockk.every
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
@@ -14,14 +16,11 @@ import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.test.web.server.LocalServerPort
-import org.springframework.core.ParameterizedTypeReference
 import org.springframework.http.HttpStatusCode
 import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
 import org.springframework.web.client.RestClient
 import java.util.UUID
-
-private typealias JsonObject = Map<String, Any?>
 
 /**
  * A model-planned path all the way out through HTTP and back from H2.
@@ -164,7 +163,7 @@ class AiPathApiIntegrationTest {
             .apply { body?.let { contentType(MediaType.APPLICATION_JSON).body(it) } }
             .retrieve()
             .onStatus(HttpStatusCode::isError) { _, _ -> }
-            .toEntity(MAP_TYPE)
+            .toEntity(JSON_OBJECT_TYPE)
 
     private fun get(url: String): ResponseEntity<JsonObject> =
         client
@@ -172,7 +171,7 @@ class AiPathApiIntegrationTest {
             .uri(url)
             .retrieve()
             .onStatus(HttpStatusCode::isError) { _, _ -> }
-            .toEntity(MAP_TYPE)
+            .toEntity(JSON_OBJECT_TYPE)
 
     private fun stepIdsOf(rows: List<Map<*, *>>): List<String> = rows.map { it["stepId"] as String }
 
@@ -195,7 +194,5 @@ class AiPathApiIntegrationTest {
         const val PROFILE_BODY =
             """{"goal":{"type":"STACK","label":"Kotlin + Spring Boot backend","targetSkillIds":[124,80],""" +
                 """"minutesPerDay":45},"skills":[{"skillId":75,"level":4,"years":5.0}]}"""
-
-        val MAP_TYPE: ParameterizedTypeReference<JsonObject> = object : ParameterizedTypeReference<JsonObject>() {}
     }
 }

@@ -1,17 +1,16 @@
 package com.proxify.upskill.skills.path
 
+import com.proxify.upskill.skills.support.JSON_OBJECT_TYPE
+import com.proxify.upskill.skills.support.JsonObject
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.test.web.server.LocalServerPort
-import org.springframework.core.ParameterizedTypeReference
 import org.springframework.http.HttpStatusCode
 import org.springframework.http.MediaType
 import org.springframework.web.client.RestClient
 import java.util.UUID
-
-private typealias JsonObject = Map<String, Any?>
 
 private typealias JsonList = List<JsonObject>
 
@@ -132,7 +131,7 @@ class PathApiIntegrationTest {
                 .body(body)
                 .retrieve()
                 .onStatus(HttpStatusCode::isError, IGNORE_ERRORS)
-                .toEntity(MAP_TYPE)
+                .toEntity(JSON_OBJECT_TYPE)
 
         assertThat(response.statusCode.value()).isEqualTo(201)
         return requireNotNull(response.body)["id"] as String
@@ -144,7 +143,7 @@ class PathApiIntegrationTest {
             .uri(url)
             .retrieve()
             .onStatus(HttpStatusCode::isError, IGNORE_ERRORS)
-            .toEntity(MAP_TYPE)
+            .toEntity(JSON_OBJECT_TYPE)
 
     private fun get(url: String) =
         client
@@ -152,7 +151,7 @@ class PathApiIntegrationTest {
             .uri(url)
             .retrieve()
             .onStatus(HttpStatusCode::isError, IGNORE_ERRORS)
-            .toEntity(MAP_TYPE)
+            .toEntity(JSON_OBJECT_TYPE)
 
     private fun stepIdsOf(value: Any?): List<String> = entriesOf(value).map { it.string("stepId") }
 
@@ -181,8 +180,6 @@ class PathApiIntegrationTest {
         const val PYTHON_DEV_BODY =
             """{"goal":{"type":"STACK","label":"Kotlin + Spring Boot backend","targetSkillIds":[124,80],""" +
                 """"minutesPerDay":45},"skills":[{"skillId":75,"level":4,"years":5.0}]}"""
-
-        val MAP_TYPE: ParameterizedTypeReference<JsonObject> = object : ParameterizedTypeReference<JsonObject>() {}
 
         /** Keeps 4xx responses as responses so the tests can assert on them. */
         val IGNORE_ERRORS: RestClient.ResponseSpec.ErrorHandler = RestClient.ResponseSpec.ErrorHandler { _, _ -> }
