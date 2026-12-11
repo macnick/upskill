@@ -4,6 +4,9 @@ import com.proxify.upskill.skills.gap.GapStep
 
 /** Where a learning path came from. */
 enum class PathSource {
+    /** Produced by [AiPathPlanner] from a model's plan that passed every validation rule. */
+    AI,
+
     /** Produced by [FallbackPathPlanner] from the gap analysis alone, without a model. */
     FALLBACK,
 }

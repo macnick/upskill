@@ -23,4 +23,7 @@ upskill:
     model: ${LLM_MODEL:nvidia/nemotron-3.5-lightning:free}
     connect-timeout: PT5S
     read-timeout: PT60S
-    max-retries: 1
+    # Zero on purpose. The path planner is allowed at most two provider requests per call - the
+    # first answer and one corrected answer - and each of those would otherwise be silently doubled
+    # by a retry here. Latency belongs to the planner that can act on the failure, not underneath it.
+    max-retries: 0

@@ -19,8 +19,15 @@ private typealias JsonList = List<JsonObject>
  * Path generation and retrieval over HTTP against the real context, catalogs and H2 database.
  *
  * Uses [RestClient] and JSON-tree assertions for the reasons recorded in Decision D8.
+ *
+ * `upskill.llm.api-key=` pins the model off rather than leaving it to the environment. An exported
+ * `OPENROUTER_API_KEY` in a developer's shell would otherwise make these tests call the real
+ * provider - slow, billed, and capable of turning a green suite red with a good mood.
  */
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest(
+    webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+    properties = ["upskill.llm.api-key="],
+)
 class PathApiIntegrationTest {
     @LocalServerPort
     private var port: Int = 0
@@ -41,6 +48,10 @@ class PathApiIntegrationTest {
 
         val body = requireNotNull(generated.body)
         assertThat(body["source"]).isEqualTo("FALLBACK")
+        // No key is configured in tests, so the planner asked, was told "no key", and says so rather
+        // than quietly passing off a rule-based plan as an AI one.
+        assertThat(body["notice"].toString()).startsWith("AI planner unavailable, used rule-based plan: ")
+        assertThat(stepsOf(body).map { it.string("origin") }).allMatch { it == StepOrigin.RULES.name }
         assertThat(stepIdsOf(body["steps"])).isNotEmpty
         assertThat(body["totalMinutes"] as Int).isPositive()
         assertThat(body["estimatedDays"] as Int).isPositive()
@@ -146,6 +157,8 @@ class PathApiIntegrationTest {
     private fun stepIdsOf(value: Any?): List<String> = entriesOf(value).map { it.string("stepId") }
 
     private fun statuses(response: JsonObject): List<String> = entriesOf(response["steps"]).map { it.string("status") }
+
+    private fun stepsOf(response: JsonObject): List<Map<*, *>> = entriesOf(response["steps"])
 
     /**
      * Reads a JSON array of objects. `Map<*, *>` is reifiable, so unlike casting to a concrete

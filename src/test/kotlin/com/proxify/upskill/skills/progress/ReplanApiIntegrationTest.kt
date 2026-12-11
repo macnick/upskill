@@ -23,8 +23,14 @@ private typealias JsonObject = Map<String, Any?>
  * minutes the same response lists.
  *
  * Uses [RestClient] and JSON-tree assertions for the reasons recorded in Decision D8.
+ *
+ * `upskill.llm.api-key=` pins the model off, as in PathApiIntegrationTest: a key exported in a
+ * developer's shell must not turn these tests into real provider calls.
  */
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest(
+    webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+    properties = ["upskill.llm.api-key="],
+)
 class ReplanApiIntegrationTest {
     @LocalServerPort
     private var port: Int = 0

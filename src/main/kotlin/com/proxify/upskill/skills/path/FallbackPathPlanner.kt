@@ -6,8 +6,6 @@ import com.proxify.upskill.skills.gap.GapResult
 import com.proxify.upskill.skills.gap.GapStep
 import com.proxify.upskill.skills.profile.SkillProfile
 import org.springframework.stereotype.Component
-import java.util.Comparator
-import java.util.PriorityQueue
 
 /**
  * Orders the missing steps into a sequence a learner can actually follow.
@@ -40,49 +38,17 @@ class FallbackPathPlanner {
         val totalMinutes = missing.sumOf(LearningStep::estMinutes)
 
         return LearningPath(
-            steps = topologicalOrder(missing, missingIds, position),
+            steps =
+                PathOrder.order(
+                    ids = missingIds,
+                    prerequisitesOf = { id -> catalog.byId(id)?.prerequisites.orEmpty() },
+                    desired = position,
+                ),
             totalMinutes = totalMinutes,
             estimatedDays = daysNeeded(totalMinutes, profile.goal.minutesPerDay),
             source = PathSource.FALLBACK,
             skipped = skippedSteps(gap, position),
         )
-    }
-
-    /**
-     * Kahn's algorithm over the missing steps, with the ready set held in a priority queue keyed on
-     * catalog position.
-     *
-     * Catalog positions are unique, so there is never a genuine tie and the result is fixed rather
-     * than dependent on set iteration order: among equally eligible steps, the one that comes first
-     * in the catalog (beginner before advanced, then by id) goes first.
-     */
-    private fun topologicalOrder(
-        missing: List<LearningStep>,
-        missingIds: Set<String>,
-        position: Map<String, Int>,
-    ): List<String> {
-        val unmet = missing.associate { it.id to it.prerequisites.filterTo(mutableSetOf(), missingIds::contains) }
-        val dependents = missing.associate { it.id to mutableListOf<String>() }
-        unmet.forEach { (id, prerequisites) -> prerequisites.forEach { dependents.getValue(it).add(id) } }
-
-        val byCatalogOrder: Comparator<String> = Comparator.comparingInt { id: String -> position.getValue(id) }
-        val ready = PriorityQueue(byCatalogOrder)
-        unmet.forEach { (id, prerequisites) -> if (prerequisites.isEmpty()) ready.add(id) }
-
-        val ordered = ArrayList<String>(missing.size)
-        while (ready.isNotEmpty()) {
-            val next = ready.poll()
-            ordered.add(next)
-            dependents.getValue(next).forEach { dependent ->
-                unmet.getValue(dependent).remove(next)
-                if (unmet.getValue(dependent).isEmpty()) {
-                    ready.add(dependent)
-                }
-            }
-        }
-
-        check(ordered.size == missing.size) { "Steps could not be ordered into a path: $ordered" }
-        return ordered
     }
 
     private fun stepOrThrow(

@@ -5,6 +5,7 @@ import com.proxify.upskill.skills.path.PathNotFoundException
 import com.proxify.upskill.skills.path.PathService
 import com.proxify.upskill.skills.path.PathSource
 import com.proxify.upskill.skills.path.ScheduledStep
+import com.proxify.upskill.skills.path.StepOrigin
 import com.proxify.upskill.skills.path.StepStatus
 import com.proxify.upskill.skills.path.StoredPath
 import com.proxify.upskill.skills.path.api.PathResponse
@@ -160,6 +161,7 @@ private val REPLANNED_PATH: StoredPath =
         estimatedDays = 2,
         minutesPerDay = 90,
         replanNote = NOTE,
+        notice = null,
         steps =
             listOf(
                 ScheduledStep(QUICK, "Required next because a is done.", StepStatus.TODO),
@@ -180,6 +182,7 @@ private val REPLANNED_RESPONSE: PathResponse =
         estimatedDays = 2,
         minutesPerDay = 90,
         replanNote = NOTE,
+        notice = null,
         steps =
             listOf(
                 PathStepResponse(
@@ -190,6 +193,7 @@ private val REPLANNED_RESPONSE: PathResponse =
                     prerequisites = emptyList(),
                     resources = emptyList(),
                     status = StepStatus.TODO.name,
+                    origin = StepOrigin.RULES.name,
                 ),
                 PathStepResponse(
                     stepId = FIRST,
@@ -199,6 +203,7 @@ private val REPLANNED_RESPONSE: PathResponse =
                     prerequisites = emptyList(),
                     resources = emptyList(),
                     status = StepStatus.DONE.name,
+                    origin = StepOrigin.RULES.name,
                 ),
             ),
         skipped = emptyList(),

@@ -1,15 +1,22 @@
 package com.proxify.upskill.skills.path
 
+import com.proxify.upskill.skills.catalog.GoalType
 import com.proxify.upskill.skills.catalog.StepCatalog
+import com.proxify.upskill.skills.gap.GapAnalysisService
 import com.proxify.upskill.skills.gap.GapResult
 import com.proxify.upskill.skills.gap.GapStep
+import com.proxify.upskill.skills.profile.LearningGoal
+import com.proxify.upskill.skills.profile.SkillAssessment
+import com.proxify.upskill.skills.profile.SkillProfile
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
+import java.time.Instant
+import java.util.UUID
 
 /**
- * The parser and validator exactly as the running application builds them.
+ * The parser, validator and planner exactly as the running application builds them.
  *
  * The other tests in this package construct their own
  * [mapper][tools.jackson.databind.json.JsonMapper], which proves the logic but not the wiring: the
@@ -21,6 +28,8 @@ import org.springframework.boot.test.context.SpringBootTest
 class AiPlanWiringTest(
     @Autowired private val parser: AiPlanParser,
     @Autowired private val validator: AiPlanValidator,
+    @Autowired private val planner: AiPathPlanner,
+    @Autowired private val gapAnalysis: GapAnalysisService,
     @Autowired private val catalog: StepCatalog,
 ) {
     @Test
@@ -35,6 +44,25 @@ class AiPlanWiringTest(
     @Test
     fun `the container's parser reports a bad reply instead of throwing`() {
         assertThat(parser.parse("not json at all")).isInstanceOf(AiPlanParseResult.Invalid::class.java)
+    }
+
+    @Test
+    fun `the container can build the planner from the real client, parser and catalogs`() {
+        // With no key configured the client answers "unreachable" without any HTTP, so this exercises
+        // the whole AI chain and lands on the rule-based plan - the behaviour a fresh checkout has.
+        val profile =
+            SkillProfile(
+                id = UUID.randomUUID(),
+                createdAt = Instant.parse("2025-01-01T00:00:00Z"),
+                goal = LearningGoal(GoalType.STACK, "Kotlin backend", listOf(124), 45),
+                skills = listOf(SkillAssessment(skillId = 124, level = 1, years = 0.0)),
+            )
+
+        val plan = planner.plan(gapAnalysis.analyse(profile), profile)
+
+        assertThat(plan.source).isEqualTo(PathSource.FALLBACK)
+        assertThat(plan.notice).startsWith("AI planner unavailable, used rule-based plan: ")
+        assertThat(plan.steps).isNotEmpty()
     }
 
     @Test

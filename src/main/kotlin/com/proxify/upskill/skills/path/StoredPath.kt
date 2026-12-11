@@ -16,6 +16,7 @@ data class ScheduledStep(
     val stepId: String,
     val why: String,
     val status: StepStatus,
+    val origin: StepOrigin = StepOrigin.RULES,
 ) {
     init {
         require(why.isNotBlank()) { "Scheduled step '$stepId' must carry a non-blank reason" }
@@ -38,6 +39,11 @@ data class SkippedStep(
  * profile because re-planning can change the pace without changing the profile (Decision D13).
  * [replanNote] records what the last re-plan changed and is null for a path that has never been
  * re-planned.
+ *
+ * [notice] is the planner's own disclosure - why a model was not used, or why the model's plan is
+ * not quite what is on screen - and is null when the path is exactly what the model returned. Like
+ * [replanNote] it is a sentence meant for a learner, and unlike it, it belongs to the generation
+ * rather than to any later re-plan, so re-planning leaves it alone.
  */
 data class StoredPath(
     val profileId: UUID,
@@ -47,6 +53,7 @@ data class StoredPath(
     val estimatedDays: Int,
     val minutesPerDay: Int,
     val replanNote: String?,
+    val notice: String? = null,
     val steps: List<ScheduledStep>,
     val skipped: List<SkippedStep>,
 ) {
@@ -60,5 +67,6 @@ data class StoredPath(
                 "was $minutesPerDay"
         }
         require(replanNote == null || replanNote.isNotBlank()) { "replanNote must be null or non-blank" }
+        require(notice == null || notice.isNotBlank()) { "notice must be null or non-blank" }
     }
 }

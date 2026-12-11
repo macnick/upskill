@@ -28,7 +28,8 @@ class LlmPropertiesBindingTest {
             assertThat(properties.model).isNotBlank()
             assertThat(properties.connectTimeout).isEqualTo(Duration.ofSeconds(5))
             assertThat(properties.readTimeout).isEqualTo(Duration.ofMinutes(1))
-            assertThat(properties.maxRetries).isEqualTo(1)
+            // Zero in the shipped config: the path planner owns the two-request budget.
+            assertThat(properties.maxRetries).isZero()
         }
     }
 

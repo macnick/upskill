@@ -21,6 +21,8 @@ CREATE TABLE IF NOT EXISTS "skill_profiles" (
 -- minutes_per_day is stored rather than re-read from the profile because a re-plan can change the
 -- pace without changing the profile (Decision D13); estimated_days is derived from it and from the
 -- steps still to do. replan_note is null for a path that has never been re-planned.
+-- notice is set when the model was not used, or was used but did not cover everything; it is null
+-- when the path is exactly what the model returned (Decision D16).
 CREATE TABLE IF NOT EXISTS "skill_paths" (
     "profile_id" VARCHAR(36) NOT NULL PRIMARY KEY,
     "created_at" TIMESTAMP WITH TIME ZONE NOT NULL,
@@ -29,6 +31,7 @@ CREATE TABLE IF NOT EXISTS "skill_paths" (
     "estimated_days" INTEGER NOT NULL,
     "minutes_per_day" INTEGER NOT NULL,
     "replan_note" VARCHAR(1000),
+    "notice" VARCHAR(500),
     "steps_json" CLOB NOT NULL,
     "skipped_json" CLOB NOT NULL
 );

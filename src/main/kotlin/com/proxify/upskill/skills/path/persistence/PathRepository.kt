@@ -3,6 +3,7 @@ package com.proxify.upskill.skills.path.persistence
 import com.proxify.upskill.skills.path.PathSource
 import com.proxify.upskill.skills.path.ScheduledStep
 import com.proxify.upskill.skills.path.SkippedStep
+import com.proxify.upskill.skills.path.StepOrigin
 import com.proxify.upskill.skills.path.StepStatus
 import com.proxify.upskill.skills.path.StoredPath
 import org.springframework.data.jdbc.core.JdbcAggregateTemplate
@@ -56,11 +57,17 @@ class PathRepository(
     }
 }
 
-/** Wire shape of a scheduled step: only what is specific to this learner's path. */
+/**
+ * Wire shape of a scheduled step: only what is specific to this learner's path.
+ *
+ * [origin] defaults to [StepOrigin.RULES] so rows written before the origin existed still read
+ * back - they were all produced by the deterministic planner.
+ */
 private data class ScheduledStepRecord(
     val stepId: String,
     val why: String,
     val status: String,
+    val origin: String = StepOrigin.RULES.name,
 )
 
 private data class SkippedRecord(
@@ -73,6 +80,23 @@ private val STEPS_TYPE: TypeReference<List<ScheduledStepRecord>> =
 
 private val SKIPPED_TYPE: TypeReference<List<SkippedRecord>> = object : TypeReference<List<SkippedRecord>>() {}
 
+/** A status or origin the enum does not know is corrupt data, not a value to guess at. */
+private fun scheduledStepOf(record: ScheduledStepRecord): ScheduledStep =
+    ScheduledStep(
+        stepId = record.stepId,
+        why = record.why,
+        status = StepStatus.valueOf(record.status),
+        origin = StepOrigin.valueOf(record.origin),
+    )
+
+private fun stepRecordOf(step: ScheduledStep): ScheduledStepRecord =
+    ScheduledStepRecord(
+        stepId = step.stepId,
+        why = step.why,
+        status = step.status.name,
+        origin = step.origin.name,
+    )
+
 internal fun SkillPathEntity.toDomain(mapper: JsonMapper): StoredPath {
     val stepRecords: List<ScheduledStepRecord> = decode(mapper, stepsJson, STEPS_TYPE, "steps")
     val skippedRecords: List<SkippedRecord> = decode(mapper, skippedJson, SKIPPED_TYPE, "skipped")
@@ -84,7 +108,8 @@ internal fun SkillPathEntity.toDomain(mapper: JsonMapper): StoredPath {
         estimatedDays = estimatedDays,
         minutesPerDay = minutesPerDay,
         replanNote = replanNote,
-        steps = stepRecords.map { ScheduledStep(it.stepId, it.why, StepStatus.valueOf(it.status)) },
+        notice = notice,
+        steps = stepRecords.map(::scheduledStepOf),
         skipped = skippedRecords.map { SkippedStep(it.stepId, it.reason) },
     )
 }
@@ -98,7 +123,8 @@ internal fun StoredPath.toEntity(mapper: JsonMapper): SkillPathEntity =
         estimatedDays = estimatedDays,
         minutesPerDay = minutesPerDay,
         replanNote = replanNote,
-        stepsJson = encode(mapper, steps.map { ScheduledStepRecord(it.stepId, it.why, it.status.name) }, "steps"),
+        notice = notice,
+        stepsJson = encode(mapper, steps.map(::stepRecordOf), "steps"),
         skippedJson = encode(mapper, skipped.map { SkippedRecord(it.stepId, it.reason) }, "skipped"),
     )
 

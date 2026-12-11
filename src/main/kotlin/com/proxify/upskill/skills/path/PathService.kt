@@ -17,14 +17,15 @@ import java.util.UUID
  * Generates and reads the learning path for a profile.
  *
  * A path is always derived - gap analysis, then planner - never edited in place, so it cannot drift
- * from the profile it came from. Only the deterministic planner is wired in today; [generate] is the
- * single place that will choose between planners once a model-planned path exists.
+ * from the profile it came from. [AiPathPlanner] decides between the model and the rules, so this
+ * class only has to store what it is handed: the plan's order, its per-step origins, and the notice
+ * that tells a reader how much of what they see was actually chosen for them.
  */
 @Service
 class PathService(
     private val profileService: ProfileService,
     private val gapAnalysisService: GapAnalysisService,
-    private val planner: FallbackPathPlanner,
+    private val planner: AiPathPlanner,
     private val catalog: StepCatalog,
     private val repository: PathRepository,
     private val clock: Clock,
@@ -34,14 +35,12 @@ class PathService(
      *
      * Every step starts as [StepStatus.TODO]: generating is not a resume operation, so progress on a
      * previous attempt is dropped rather than guessed at. The pace returns to the profile's own, since
-     * a fresh plan is a fresh commitment - re-planning is what moves it. The gap analysis reasons are
-     * indexed once so each step gets its own explanation without rescanning the result.
+     * a fresh plan is a fresh commitment - re-planning is what moves it.
      */
     fun generate(profileId: UUID): StoredPath {
         val profile = profileService.get(profileId)
         val gap = gapAnalysisService.analyse(profile)
-        val plan = planner.plan(gap, profile, catalog)
-        val reasons = gap.missing.associate { it.stepId to it.reason }
+        val plan = planner.plan(gap, profile)
 
         return repository.save(
             StoredPath(
@@ -52,7 +51,11 @@ class PathService(
                 estimatedDays = plan.estimatedDays,
                 minutesPerDay = profile.goal.minutesPerDay,
                 replanNote = null,
-                steps = plan.steps.map { scheduledStep(it, reasons) },
+                notice = plan.notice,
+                steps =
+                    plan.steps.map {
+                        ScheduledStep(stepId = it.stepId, why = it.why, status = StepStatus.TODO, origin = it.origin)
+                    },
                 skipped = plan.skipped.map { SkippedStep(stepId = it.stepId, reason = it.reason) },
             ),
         )
@@ -73,6 +76,7 @@ class PathService(
             skipped = path.skipped.map { skippedResponse(it) },
             minutesPerDay = path.minutesPerDay,
             replanNote = path.replanNote,
+            notice = path.notice,
         )
 
     private fun stepResponse(step: ScheduledStep): PathStepResponse {
@@ -85,13 +89,9 @@ class PathService(
             prerequisites = known?.prerequisites ?: emptyList(),
             resources = known?.resources?.map { ResourceResponse(it.title, it.url) } ?: emptyList(),
             status = step.status.name,
+            origin = step.origin.name,
         )
     }
-
-    private fun scheduledStep(
-        stepId: String,
-        reasons: Map<String, String>,
-    ): ScheduledStep = ScheduledStep(stepId = stepId, why = reasons.getValue(stepId), status = StepStatus.TODO)
 
     private fun skippedResponse(skipped: SkippedStep): SkippedResponse =
         SkippedResponse(stepId = skipped.stepId, title = titleOf(skipped.stepId), reason = skipped.reason)

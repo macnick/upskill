@@ -14,6 +14,11 @@ import java.time.Instant
  * does not by itself recompute it, so a path with progress and no re-plan yet still shows the day
  * count its full schedule needed. [replanNote] explains what the last re-plan changed and is null
  * when the path has never been re-planned.
+ *
+ * [notice] is separate because it belongs to the moment the path was *generated*: it says why a model
+ * was not used, or why a model-planned path is not exactly what the model returned. Re-planning never
+ * rewrites it, so a reader can tell the two kinds of "something changed" apart. Both are null when
+ * there is nothing to disclose.
  */
 data class PathResponse(
     val profileId: String,
@@ -23,11 +28,19 @@ data class PathResponse(
     val estimatedDays: Int,
     val minutesPerDay: Int,
     val replanNote: String?,
+    val notice: String?,
     val steps: List<PathStepResponse>,
     val skipped: List<SkippedResponse>,
 )
 
-/** One scheduled step with its catalog content resolved and its progress status. */
+/**
+ * One scheduled step with its catalog content resolved and its progress status.
+ *
+ * [origin] says who decided this step belongs in the path: `AI` (a model chose it), `ADDED` (a model
+ * left it out and it was scheduled back in) or `RULES` (the deterministic planner put it there).
+ * [estMinutes] is always the catalog's, never a model's, so one step never costs two amounts
+ * depending on who was asked.
+ */
 data class PathStepResponse(
     val stepId: String,
     val title: String,
@@ -36,6 +49,7 @@ data class PathStepResponse(
     val prerequisites: List<String>,
     val resources: List<ResourceResponse>,
     val status: String,
+    val origin: String,
 )
 
 /** A reading link for a step. */

@@ -5,6 +5,7 @@ import com.proxify.upskill.skills.path.PathNotFoundException
 import com.proxify.upskill.skills.path.PathService
 import com.proxify.upskill.skills.path.PathSource
 import com.proxify.upskill.skills.path.ScheduledStep
+import com.proxify.upskill.skills.path.StepOrigin
 import com.proxify.upskill.skills.path.StepStatus
 import com.proxify.upskill.skills.path.StoredPath
 import com.proxify.upskill.skills.path.api.PathResponse
@@ -161,11 +162,13 @@ private val COMPLETED_RESPONSE: PathResponse =
                     prerequisites = emptyList(),
                     resources = emptyList(),
                     status = StepStatus.DONE.name,
+                    origin = StepOrigin.RULES.name,
                 ),
             ),
         skipped = emptyList(),
         minutesPerDay = 30,
         replanNote = null,
+        notice = null,
     )
 
 private val IN_PROGRESS =
