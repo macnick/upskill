@@ -1,6 +1,9 @@
 package com.proxify.upskill.skills.config
 
 import com.proxify.upskill.skills.path.PathNotFoundException
+import com.proxify.upskill.skills.path.ReorderException
+import com.proxify.upskill.skills.path.ReorderStepNotFoundException
+import com.proxify.upskill.skills.path.ReorderValidationException
 import com.proxify.upskill.skills.profile.DuplicateSkillIdsException
 import com.proxify.upskill.skills.profile.ProfileNotFoundException
 import com.proxify.upskill.skills.profile.UnknownSkillException
@@ -113,6 +116,34 @@ class ApiExceptionHandler {
         }.withProperty("profileId", exception.profileId.toString())
             .withProperty("stepId", exception.stepId)
 
+    /**
+     * Reorder-proposal failures: a step that is not in this profile's path (404), and a proposal that
+     * cannot be carried out as it stands (400).
+     *
+     * The 400 case reuses the Bean Validation problem shape, field and message included, because a
+     * proposal the service cannot act on - a position outside the path, a move that would change
+     * nothing, a move that would displace finished work - is exactly what that contract describes: the
+     * request was understood, and a named field has to change before it can be carried out. Answering
+     * with a REJECT verdict instead would blame the learner's idea for a mistake in their request.
+     *
+     * One handler for the sealed family, as with [ProgressException]: the exhaustive `when` means a
+     * third failure cannot be added to [ReorderException] without a compile error here.
+     */
+    @ExceptionHandler(ReorderException::class)
+    fun handleReorder(exception: ReorderException): ProblemDetail =
+        when (exception) {
+            is ReorderValidationException -> validationProblem(listOf(reorderViolation(exception)))
+
+            is ReorderStepNotFoundException ->
+                problem(
+                    status = HttpStatus.NOT_FOUND,
+                    title = "Step not in path",
+                    detail = exception.messageOr("No such step in this path"),
+                    type = REORDER_STEP_NOT_FOUND_TYPE,
+                )
+        }.withProperty("profileId", exception.profileId.toString())
+            .withProperty("stepId", exception.stepId)
+
     /** Unparseable JSON or an unknown enum value; the detail is kept generic on purpose. */
     @ExceptionHandler(HttpMessageNotReadableException::class)
     fun handleUnreadable(exception: HttpMessageNotReadableException): ProblemDetail =
@@ -123,42 +154,21 @@ class ApiExceptionHandler {
             type = MALFORMED_TYPE,
         )
 
-    private fun validationProblem(errors: List<Violation>): ProblemDetail =
-        problem(
-            status = HttpStatus.BAD_REQUEST,
-            title = "Validation failed",
-            detail = errors.joinToString("; ") { "${it.field} ${it.message}" }.ifBlank { DETAIL_NO_FIELDS },
-            type = VALIDATION_TYPE,
-        ).withProperty(
-            "errors",
-            errors.map { mapOf("field" to it.field, "message" to it.message) },
-        )
-
-    private fun problem(
-        status: HttpStatus,
-        title: String,
-        detail: String,
-        type: String,
-    ): ProblemDetail =
-        ProblemDetail
-            .forStatusAndDetail(status, detail)
-            .apply {
-                this.title = title
-                setType(URI.create(type))
-                setProperty("timestamp", Instant.now().toString())
-            }
-
     private fun Throwable.messageOr(fallback: String): String = message?.takeIf { it.isNotBlank() } ?: fallback
 
+    /** A proposal that cannot be carried out, described against the field that has to change. */
+    private fun reorderViolation(exception: ReorderValidationException): Violation =
+        Violation(exception.fieldName, exception.messageOr(FALLBACK_REORDER_VALIDATION))
+
     private companion object {
-        private const val DETAIL_NO_FIELDS = "Request body is invalid"
-        private const val VALIDATION_TYPE = "https://upskill.dev/problems/validation-failed"
         private const val UNKNOWN_SKILL_TYPE = "https://upskill.dev/problems/unknown-skill"
         private const val DUPLICATE_SKILL_TYPE = "https://upskill.dev/problems/duplicate-skill"
         private const val PROFILE_NOT_FOUND_TYPE = "https://upskill.dev/problems/profile-not-found"
         private const val PATH_NOT_FOUND_TYPE = "https://upskill.dev/problems/path-not-found"
         private const val STEP_NOT_FOUND_TYPE = "https://upskill.dev/problems/step-not-found"
         private const val PREREQUISITES_INCOMPLETE_TYPE = "https://upskill.dev/problems/prerequisites-incomplete"
+        private const val FALLBACK_REORDER_VALIDATION = "The proposal cannot be carried out as it stands"
+        private const val REORDER_STEP_NOT_FOUND_TYPE = "https://upskill.dev/problems/reorder-step-not-found"
         private const val MALFORMED_TYPE = "https://upskill.dev/problems/malformed-request-body"
     }
 }
@@ -178,3 +188,39 @@ private fun ProblemDetail.withProperty(
     apply {
         setProperty(name, value)
     }
+
+/**
+ * The rendering half of [ApiExceptionHandler]: how a title, a detail and a type become an RFC 9457
+ * problem body.
+ *
+ * File-private functions rather than methods, so the advice holds the mapping from exception to status
+ * and nothing about how a `ProblemDetail` is assembled. Every problem carries a `timestamp`, which is
+ * the one field no handler should be able to forget.
+ */
+private fun problem(
+    status: HttpStatus,
+    title: String,
+    detail: String,
+    type: String,
+): ProblemDetail =
+    ProblemDetail
+        .forStatusAndDetail(status, detail)
+        .apply {
+            this.title = title
+            setType(URI.create(type))
+            setProperty("timestamp", Instant.now().toString())
+        }
+
+private fun validationProblem(errors: List<Violation>): ProblemDetail =
+    problem(
+        status = HttpStatus.BAD_REQUEST,
+        title = "Validation failed",
+        detail = errors.joinToString("; ") { "${it.field} ${it.message}" }.ifBlank { DETAIL_NO_FIELDS },
+        type = VALIDATION_TYPE,
+    ).withProperty(
+        "errors",
+        errors.map { mapOf("field" to it.field, "message" to it.message) },
+    )
+
+private const val DETAIL_NO_FIELDS = "Request body is invalid"
+private const val VALIDATION_TYPE = "https://upskill.dev/problems/validation-failed"
