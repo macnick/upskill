@@ -1,0 +1,1045 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UpSkill — learn what you are missing</title>
+<style>
+  /*
+   * One screen, five capabilities, readable from across a room.
+   * Type starts large and only gets larger; colour is used for meaning
+   * (missing / covered / skip / blocked), never for decoration.
+   */
+  :root {
+    --bg: #0d1016;
+    --panel: #151a23;
+    --panel-2: #1b2130;
+    --line: #2b3444;
+    --text: #eef2f8;
+    --muted: #9fabbe;
+    --accent: #37d6bd;
+    --accent-ink: #04231f;
+    --missing: #ffb057;
+    --known: #5ad19a;
+    --skip: #7aa2ff;
+    --danger: #ff7a7a;
+    --radius: 14px;
+    --gap: 18px;
+    font-size: 19px;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Avenir Next", "Segoe UI", system-ui, -apple-system, sans-serif;
+    line-height: 1.45;
+    padding: var(--gap);
+  }
+
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 16px;
+    margin-bottom: var(--gap);
+  }
+
+  h1 {
+    margin: 0;
+    font-size: 2.15rem;
+    letter-spacing: -0.02em;
+  }
+
+  h1 span { color: var(--accent); }
+
+  .tagline { color: var(--muted); font-size: 1.05rem; }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(12, 1fr);
+    gap: var(--gap);
+    align-items: start;
+  }
+
+  .panel {
+    grid-column: span 12;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 20px 22px;
+    min-width: 0;
+  }
+
+  @media (min-width: 1180px) {
+    .p-form    { grid-column: span 5; }
+    .p-gaps    { grid-column: span 7; }
+    .p-path    { grid-column: span 7; }
+    .p-progress{ grid-column: span 5; }
+    .p-order   { grid-column: span 12; }
+  }
+
+  h2 {
+    margin: 0 0 4px;
+    font-size: 1.45rem;
+    letter-spacing: -0.01em;
+  }
+
+  .panel > p.hint { margin: 0 0 16px; color: var(--muted); font-size: .95rem; }
+
+  .step-no {
+    display: inline-block;
+    min-width: 1.6em;
+    color: var(--accent);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ---------------------------------------------------------------- controls */
+
+  label { display: block; font-size: .85rem; color: var(--muted); margin-bottom: 4px; }
+
+  input, select {
+    width: 100%;
+    font: inherit;
+    font-size: 1rem;
+    color: var(--text);
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    padding: 9px 11px;
+  }
+
+  input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+  button {
+    font: inherit;
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--accent-ink);
+    background: var(--accent);
+    border: 0;
+    border-radius: 9px;
+    padding: 10px 16px;
+    cursor: pointer;
+  }
+
+  button:hover:not(:disabled) { filter: brightness(1.1); }
+
+  button.ghost {
+    background: transparent;
+    color: var(--text);
+    border: 1px solid var(--line);
+    font-weight: 500;
+  }
+
+  button.small { padding: 6px 12px; font-size: .9rem; }
+
+  button:disabled { opacity: .4; cursor: not-allowed; }
+
+  .row { display: flex; gap: 10px; align-items: end; flex-wrap: wrap; }
+  .row > * { flex: 1 1 8rem; }
+  .row > .shrink { flex: 0 0 auto; }
+  .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .fields .wide { grid-column: span 2; }
+
+  /* ------------------------------------------------------------ skill editor */
+
+  table { width: 100%; border-collapse: collapse; }
+
+  th {
+    text-align: left;
+    font-size: .78rem;
+    text-transform: uppercase;
+    letter-spacing: .06em;
+    color: var(--muted);
+    padding: 0 6px 6px;
+    font-weight: 600;
+  }
+
+  td { padding: 4px 6px; vertical-align: middle; }
+  td.num { width: 6.5rem; }
+  td.act { width: 3rem; text-align: right; }
+
+  #skillRows td { border-top: 1px solid var(--line); }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 4px 8px 4px 14px;
+    font-size: .9rem;
+  }
+
+  .chip button {
+    background: transparent;
+    border: 0;
+    color: var(--muted);
+    padding: 0 4px;
+    font-size: 1.1rem;
+    line-height: 1;
+  }
+
+  .chip button:hover { color: var(--danger); filter: none; }
+
+  /* ------------------------------------------------------------------ status */
+
+  #status {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 2.6rem;
+    margin-bottom: var(--gap);
+    padding: 0 4px;
+    font-size: 1rem;
+  }
+
+  #status .msg { color: var(--muted); }
+  #status .msg.err { color: var(--danger); font-weight: 600; }
+  #status .msg.ok { color: var(--known); font-weight: 600; }
+
+  .spinner {
+    width: 1.1rem;
+    height: 1.1rem;
+    border: 3px solid var(--line);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin .8s linear infinite;
+    visibility: hidden;
+    flex: 0 0 auto;
+  }
+
+  .busy .spinner { visibility: visible; }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ------------------------------------------------------------------ badges */
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    border-radius: 999px;
+    padding: 4px 13px;
+    font-size: .85rem;
+    font-weight: 700;
+    letter-spacing: .02em;
+    text-transform: uppercase;
+  }
+
+  .badge.ai { background: var(--accent); color: var(--accent-ink); }
+  .badge.fallback { background: var(--missing); color: #2b1a00; }
+  .badge.accept { background: var(--known); color: #04250f; }
+  .badge.reject { background: var(--danger); color: #370a0a; }
+  .badge.todo { background: var(--panel-2); color: var(--muted); border: 1px solid var(--line); }
+  .badge.done { background: #23412f; color: var(--known); }
+
+  .notice {
+    margin-top: 12px;
+    padding: 11px 14px;
+    border-left: 4px solid var(--missing);
+    background: rgba(255, 176, 87, .09);
+    border-radius: 0 9px 9px 0;
+    font-size: .95rem;
+  }
+
+  .notice.model { border-left-color: var(--skip); background: rgba(122, 162, 255, .09); }
+
+  /* --------------------------------------------------------------- gap panel */
+
+  .gapGroups { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+
+  @media (max-width: 1500px) { .gapGroups { grid-template-columns: 1fr; } }
+
+  .gapGroup h3 {
+    margin: 0 0 4px;
+    font-size: 1rem;
+    text-transform: uppercase;
+    letter-spacing: .05em;
+  }
+
+  .gapGroup .count { color: var(--muted); font-size: .85rem; font-weight: 400; }
+  .gapGroup.missing h3 { color: var(--missing); }
+  .gapGroup.known h3 { color: var(--known); }
+  .gapGroup.skip h3 { color: var(--skip); }
+
+  .gapList {
+    list-style: none;
+    margin: 10px 0 0;
+    padding: 0;
+    max-height: 21rem;
+    overflow-y: auto;
+  }
+
+  .gapList li {
+    padding: 9px 0;
+    border-top: 1px solid var(--line);
+    font-size: .95rem;
+  }
+
+  .gapList .id { font-weight: 600; display: block; }
+  .gapList .why { color: var(--muted); font-size: .88rem; }
+
+  /* -------------------------------------------------------------- path panel */
+
+  .totals {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 26px;
+    align-items: baseline;
+    margin: 14px 0 6px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .total .v { font-size: 1.7rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .total .k { color: var(--muted); font-size: .82rem; text-transform: uppercase; letter-spacing: .05em; }
+
+  ol.path { list-style: none; counter-reset: n; margin: 0; padding: 0; }
+
+  ol.path > li {
+    counter-increment: n;
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+    padding: 12px 0;
+    border-top: 1px solid var(--line);
+  }
+
+  ol.path > li.is-done .title { color: var(--muted); text-decoration: line-through; }
+
+  .idx {
+    flex: 0 0 2.2rem;
+    height: 2.2rem;
+    border-radius: 50%;
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+    display: grid;
+    place-items: center;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+
+  ol.path > li.is-done .idx { background: #23412f; border-color: #2f5b41; color: var(--known); }
+  .body { flex: 1 1 auto; min-width: 0; }
+  .title { font-size: 1.08rem; font-weight: 600; }
+  .meta { color: var(--muted); font-size: .88rem; }
+  .meta b { color: var(--text); font-weight: 600; }
+  .trail { font-size: .82rem; color: var(--muted); }
+  .actions { flex: 0 0 auto; display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
+
+  /* ------------------------------------------------------------- progress bar */
+
+  .bar {
+    height: 1.5rem;
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    overflow: hidden;
+    margin: 12px 0 6px;
+  }
+
+  .bar > div {
+    height: 100%;
+    width: 0;
+    background: linear-gradient(90deg, var(--accent), #6ee7c8);
+    transition: width .4s ease;
+  }
+
+  .barLabel { display: flex; justify-content: space-between; font-size: .9rem; color: var(--muted); }
+
+  .next {
+    margin-top: 16px;
+    padding: 14px;
+    background: var(--panel-2);
+    border-radius: 10px;
+    border: 1px solid var(--line);
+  }
+
+  .next .k { font-size: .78rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+  .next .v { font-size: 1.15rem; font-weight: 600; margin-top: 3px; }
+
+  .empty { color: var(--muted); font-style: italic; padding: 18px 0; }
+
+  .verdictBox {
+    margin-top: 14px;
+    padding: 14px;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    background: var(--panel-2);
+  }
+
+  .verdictBox .ex { font-size: 1.05rem; margin-top: 8px; }
+
+  footer { color: var(--muted); font-size: .85rem; margin-top: var(--gap); text-align: center; }
+  code { font-family: "SF Mono", ui-monospace, Menlo, monospace; font-size: .85em; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Up<span>Skill</span></h1>
+  <span class="tagline">What you still need to learn, in an order that makes sense — and a model to argue with about it.</span>
+</header>
+
+<div id="status">
+  <div class="spinner"></div>
+  <span class="msg" id="statusMsg">Fill in your skills and goal, then create your profile.</span>
+</div>
+
+<div class="grid">
+
+  <!-- 1 ---------------------------------------------------------- the profile -->
+  <section class="panel p-form">
+    <h2><span class="step-no">1</span>Your profile</h2>
+    <p class="hint">Level 3 or above counts as knowing a skill; the taxonomy's ancestors count as free coverage.</p>
+
+    <div class="fields">
+      <div class="wide">
+        <label for="goalPreset">Goal preset</label>
+        <select id="goalPreset"></select>
+      </div>
+      <div>
+        <label for="goalType">Goal type</label>
+        <select id="goalType">
+          <option value="STACK">STACK</option>
+          <option value="ROLE">ROLE</option>
+          <option value="PROJECT">PROJECT</option>
+        </select>
+      </div>
+      <div>
+        <label for="minutesPerDay">Minutes per day</label>
+        <input id="minutesPerDay" type="number" min="5" max="480" step="5" value="45">
+      </div>
+      <div class="wide">
+        <label for="goalLabel">Goal label</label>
+        <input id="goalLabel" type="text" maxlength="200" value="Kotlin + Spring Boot backend">
+      </div>
+      <div class="wide">
+        <label for="goalTarget">Goal targets (skills this path leads to)</label>
+        <div class="row">
+          <input id="goalTarget" list="skillOptions" placeholder="Kotlin">
+          <button class="ghost shrink small" id="addTarget" type="button">Add target</button>
+        </div>
+        <div class="chips" id="targetChips"></div>
+      </div>
+    </div>
+
+    <div style="margin:18px 0 8px">
+      <label>Skills you already have</label>
+      <table>
+        <thead>
+        <tr><th>Skill</th><th class="num">Level 1–5</th><th class="num">Years</th><th class="act"></th></tr>
+        </thead>
+        <tbody id="skillRows"></tbody>
+      </table>
+      <div class="row" style="margin-top:12px">
+        <button class="ghost small shrink" id="addSkillRow" type="button">+ Add skill</button>
+      </div>
+    </div>
+
+    <div class="row" style="margin-top:16px">
+      <button id="createBtn" type="button">Create profile</button>
+      <button class="ghost" id="resetBtn" type="button">Reset demo profile</button>
+    </div>
+  </section>
+
+  <!-- 2 ----------------------------------------------------------- the gaps -->
+  <section class="panel p-gaps">
+    <h2><span class="step-no">2</span>Gap analysis</h2>
+    <p class="hint">Every step that serves your goal, sorted by what you can already show for.</p>
+    <div id="gaps"><p class="empty">No profile yet.</p></div>
+  </section>
+
+  <!-- 3 ------------------------------------------------------------- the path -->
+  <section class="panel p-path">
+    <h2><span class="step-no">3</span>Learning path</h2>
+    <p class="hint">Generated by the AI planner when it answers well, and by the rule-based planner when it does not.</p>
+    <div class="row" style="margin-bottom:8px">
+      <button id="generateBtn" type="button" disabled>Generate path</button>
+      <button class="ghost" id="reloadPathBtn" type="button" disabled>Reload</button>
+    </div>
+    <div id="path"><p class="empty">No path yet.</p></div>
+  </section>
+
+  <!-- 4 ----------------------------------------------------------- progress -->
+  <section class="panel p-progress">
+    <h2><span class="step-no">4</span>Progress</h2>
+    <p class="hint">A step unlocks when everything it needs is done.</p>
+    <div id="progress"><p class="empty">No path yet.</p></div>
+  </section>
+
+  <!-- 5 ------------------------------------------------- missed days + reorder -->
+  <section class="panel p-order">
+    <h2><span class="step-no">5</span>Change of plans</h2>
+    <p class="hint">Life gets in the way, and sometimes you disagree with the order. Both have an answer.</p>
+    <div class="gapGroups">
+      <div>
+        <h3 style="color:var(--text)">Missed days re-plan</h3>
+        <div class="fields" style="grid-template-columns:1fr 1fr">
+          <div>
+            <label for="missedDays">Days missed</label>
+            <input id="missedDays" type="number" min="0" max="365" value="3">
+          </div>
+          <div>
+            <label for="newPace">New minutes / day</label>
+            <input id="newPace" type="number" min="5" max="480" step="5" value="30">
+          </div>
+        </div>
+        <div class="row" style="margin-top:12px">
+          <button id="replanBtn" type="button" disabled>Re-plan</button>
+        </div>
+        <div id="replanOut"></div>
+      </div>
+
+      <div>
+        <h3 style="color:var(--text)">Argue about the order</h3>
+        <div class="fields" style="grid-template-columns:2fr 1fr">
+          <div>
+            <label for="reorderStep">Step to move</label>
+            <select id="reorderStep"></select>
+          </div>
+          <div>
+            <label for="reorderPos">To position</label>
+            <input id="reorderPos" type="number" min="0" value="1">
+          </div>
+        </div>
+        <div class="row" style="margin-top:12px">
+          <button id="reorderBtn" type="button" disabled>Ask the model</button>
+        </div>
+        <div id="reorderOut"></div>
+      </div>
+
+      <div>
+        <h3 style="color:var(--text)">What just happened</h3>
+        <div id="log" class="trail"><p class="empty">Nothing yet.</p></div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<footer>Same-origin REST calls only · <code>GET /api/skills</code> · <code>/api/profiles</code> · <code>/gaps</code> · <code>/path</code> · <code>/progress</code> · <code>/replan</code> · <code>/path/reorder-proposal</code></footer>
+
+<datalist id="skillOptions"></datalist>
+
+<script>
+"use strict";
+
+/*
+ * No framework, no build: state in one object, one render function per panel,
+ * and a single `api()` helper that turns the service's RFC 9457 problems into a
+ * sentence. Nothing here knows whether the model answered - `source` and `notice`
+ * from the API decide the badge and the notice text, so the page cannot claim AI
+ * work that a fallback did.
+ */
+
+const state = {
+  skills: [],          // taxonomy: every skill id -> name
+  skillIdByName: new Map(),
+  goals: [],           // goal presets
+  profileId: null,
+  gaps: null,
+  path: null,
+  progress: null,
+  titles: new Map(),   // stepId -> title, filled from the path response
+  targets: [],         // chosen goal target ids
+};
+
+const el = (id) => document.getElementById(id);
+const ui = {
+  status: el("statusMsg"), statusBox: el("status"),
+  skillRows: el("skillRows"), targetChips: el("targetChips"),
+  gaps: el("gaps"), path: el("path"), progress: el("progress"),
+  log: el("log"), replanOut: el("replanOut"), reorderOut: el("reorderOut"),
+  reorderStep: el("reorderStep"), reorderPos: el("reorderPos"),
+};
+
+/* ------------------------------------------------------------------ plumbing */
+
+let pending = 0;
+
+async function api(method, url, body) {
+  pending += 1;
+  ui.statusBox.classList.add("busy");
+  try {
+    const response = await fetch(url, {
+      method,
+      headers: body === undefined ? {} : { "Content-Type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    const text = await response.text();
+    const payload = text ? JSON.parse(text) : null;
+    if (!response.ok) throw new Error(problemText(payload) || `${response.status} ${response.statusText}`);
+    return payload;
+  } finally {
+    pending -= 1;
+    if (pending === 0) ui.statusBox.classList.remove("busy");
+  }
+}
+
+/**
+ * The service answers errors as RFC 9457 problems; show the useful part once.
+ *
+ * A field-level problem repeats itself by design: `detail` is the concatenation of the same
+ * `field message` strings that `errors` carries. Showing both reads as a stutter on screen, so
+ * `detail` is skipped when it is already the join of the individual violations, and kept when it
+ * says something the list does not.
+ */
+function problemText(payload) {
+  if (!payload || typeof payload !== "object") return null;
+  const errors = Array.isArray(payload.errors)
+    ? payload.errors.map((e) => `${e.field} ${e.message}`.trim()).join("; ")
+    : "";
+  const detail = payload.detail && payload.detail !== errors ? payload.detail : "";
+  return [payload.title, detail, errors].filter(Boolean).join(" — ");
+}
+
+function say(message, kind) {
+  ui.status.textContent = message;
+  ui.status.className = `msg ${kind || ""}`;
+}
+
+function note(message) {
+  const time = new Date().toLocaleTimeString();
+  ui.log.innerHTML = `<div class="meta"><b>${time}</b> ${escapeHtml(message)}</div>` + ui.log.innerHTML;
+}
+
+function escapeHtml(value) {
+  const div = document.createElement("div");
+  div.textContent = String(value ?? "");
+  return div.innerHTML;
+}
+
+/** Step ids are readable already; use the title when the path has taught us one. */
+function stepLabel(stepId) {
+  return state.titles.get(stepId) || stepId.replace(/-/g, " ");
+}
+
+function minutes(min) {
+  const hours = Math.floor(min / 60);
+  const rest = min % 60;
+  if (hours === 0) return `${rest} min`;
+  return rest === 0 ? `${hours} h` : `${hours} h ${rest} min`;
+}
+
+/* ------------------------------------------------------------- catalog load */
+
+async function loadCatalog() {
+  const [skills, goals] = await Promise.all([api("GET", "/api/skills"), api("GET", "/api/goals")]);
+  state.skills = skills;
+  state.skillIdByName = new Map(skills.map((s) => [s.name.toLowerCase(), s.id]));
+
+  el("skillOptions").innerHTML = skills
+    .map((s) => `<option value="${escapeHtml(s.name)}">${escapeHtml(parentName(s))}</option>`)
+    .join("");
+
+  state.goals = goals;
+  el("goalPreset").innerHTML = goals
+    .map((g, i) => `<option value="${i}">${escapeHtml(g.label)} — ${escapeHtml(g.type)}</option>`)
+    .join("");
+  applyPreset(0);
+}
+
+function parentName(skill) {
+  const parent = state.skills.find((s) => s.id === skill.parentId);
+  return parent ? `part of ${parent.name}` : "core skill";
+}
+
+function applyPreset(index) {
+  const preset = state.goals[index];
+  if (!preset) return;
+  el("goalType").value = preset.type;
+  el("goalLabel").value = preset.label;
+  state.targets = [...preset.targetSkillIds];
+  renderTargets();
+}
+
+function renderTargets() {
+  ui.targetChips.innerHTML = state.targets
+    .map((id) => {
+      const skill = state.skills.find((s) => s.id === id);
+      const name = skill ? skill.name : `#${id}`;
+      return `<span class="chip">${escapeHtml(name)}<button type="button" data-target="${id}" title="Remove">&times;</button></span>`;
+    })
+    .join("");
+}
+
+/* ------------------------------------------------------------ skill rows UI */
+
+function addSkillRow(name, level, years) {
+  const tr = document.createElement("tr");
+  tr.innerHTML = `
+    <td><input list="skillOptions" class="skillName" placeholder="Python" value="${escapeHtml(name || "")}"></td>
+    <td class="num"><input class="skillLevel" type="number" min="1" max="5" value="${level ?? 4}"></td>
+    <td class="num"><input class="skillYears" type="number" min="0" max="50" step="0.5" value="${years ?? 5}"></td>
+    <td class="act"><button class="ghost small" type="button" title="Remove">&times;</button></td>`;
+  tr.querySelector("button").addEventListener("click", () => tr.remove());
+  ui.skillRows.appendChild(tr);
+}
+
+function readSkillRows() {
+  return [...ui.skillRows.querySelectorAll("tr")].map((tr) => {
+    const name = tr.querySelector(".skillName").value.trim();
+    return {
+      name,
+      skillId: state.skillIdByName.get(name.toLowerCase()) ?? null,
+      level: Number(tr.querySelector(".skillLevel").value),
+      years: Number(tr.querySelector(".skillYears").value),
+    };
+  });
+}
+
+/* ------------------------------------------------------------- 1: profile in */
+
+async function createProfile() {
+  const rows = readSkillRows();
+  const unknown = rows.filter((r) => r.name && r.skillId === null).map((r) => r.name);
+  if (unknown.length) throw new Error(`Unknown skill: ${unknown.join(", ")}`);
+
+  const chosen = rows.filter((r) => r.skillId !== null);
+  const seen = new Set();
+  const skills = chosen.filter((r) => (seen.has(r.skillId) ? false : seen.add(r.skillId)));
+  if (!skills.length) throw new Error("Add at least one skill you already have.");
+
+  const body = {
+    goal: {
+      type: el("goalType").value,
+      label: el("goalLabel").value.trim(),
+      targetSkillIds: state.targets,
+      minutesPerDay: Number(el("minutesPerDay").value),
+    },
+    skills: skills.map((r) => ({ skillId: r.skillId, level: r.level, years: r.years })),
+  };
+
+  const profile = await api("POST", "/api/profiles", body);
+  state.profileId = profile.id;
+  state.path = null;
+  state.progress = null;
+  say(`Profile created for ${profile.goalLabel} — ${profile.minutesPerDay} min/day.`, "ok");
+  note(`Created profile ${profile.id}`);
+
+  el("generateBtn").disabled = false;
+  el("reloadPathBtn").disabled = false;
+  el("replanBtn").disabled = false;
+  el("reorderBtn").disabled = false;
+
+  await refreshGaps();
+}
+
+async function refreshGaps() {
+  state.gaps = await api("GET", `/api/profiles/${state.profileId}/gaps`);
+  renderGaps();
+}
+
+/* ----------------------------------------------------------- 2: gaps out --- */
+
+function renderGaps() {
+  const gaps = state.gaps;
+  if (!gaps) return;
+  ui.gaps.innerHTML = `
+    <div class="gapGroups">
+      ${gapColumn("missing", "Still to learn", gaps.missing)}
+      ${gapColumn("known", "Already known", gaps.known)}
+      ${gapColumn("skip", "Skippable", gaps.skippable)}
+    </div>`;
+}
+
+function gapColumn(kind, heading, items) {
+  const rows = (items || [])
+    .map((i) => `<li><span class="id">${escapeHtml(stepLabel(i.stepId))}</span><span class="why">${escapeHtml(i.reason)}</span></li>`)
+    .join("");
+  return `<div class="gapGroup ${kind}">
+      <h3>${heading} <span class="count">${(items || []).length}</span></h3>
+      <ul class="gapList">${rows || "<li>Nothing here.</li>"}</ul>
+    </div>`;
+}
+
+/* ----------------------------------------------------------- 3: the path --- */
+
+async function generatePath() {
+  say("Asking the planner… the model gets one chance, then one correction.");
+  state.path = await api("POST", `/api/profiles/${state.profileId}/path`);
+  rememberTitles(state.path);
+  // Progress first, path second: "blocked" is the progress report's answer, and rendering the
+  // path without it would paint every "Mark done" button as clickable for a moment.
+  await loadProgress();
+  renderPath();
+  renderGaps();
+  say(state.path.source === "AI" ? "Path generated by the model." : "Path generated by the rule-based fallback.", "ok");
+  note(`Generated path — source ${state.path.source}`);
+}
+
+async function reloadPath() {
+  state.path = await api("GET", `/api/profiles/${state.profileId}/path`);
+  rememberTitles(state.path);
+  await loadProgress();
+  renderPath();
+}
+
+function rememberTitles(path) {
+  if (!path) return;
+  (path.steps || []).forEach((s) => state.titles.set(s.stepId, s.title));
+  (path.skipped || []).forEach((s) => state.titles.set(s.stepId, s.title));
+  renderStepChoices();
+}
+
+function renderPath() {
+  const path = state.path;
+  if (!path) return;
+
+  const badge = path.source === "AI"
+    ? '<span class="badge ai">Generated by AI</span>'
+    : '<span class="badge fallback">Fallback plan</span>';
+  const notices = [path.notice, path.replanNote].filter(Boolean);
+
+  ui.path.innerHTML = `
+    <div class="totals">
+      ${badge}
+      <div class="total"><div class="v">${minutes(path.totalMinutes)}</div><div class="k">total time</div></div>
+      <div class="total"><div class="v">${path.estimatedDays}</div><div class="k">estimated days</div></div>
+      <div class="total"><div class="v">${path.steps.length}</div><div class="k">steps</div></div>
+      <div class="total"><div class="v">${path.skipped.length}</div><div class="k">skipped</div></div>
+      <div class="total"><div class="v">${path.minutesPerDay}</div><div class="k">min / day</div></div>
+    </div>
+    ${notices.map((n) => `<div class="notice">${escapeHtml(n)}</div>`).join("")}
+    <ol class="path">${path.steps.map(stepRow).join("")}</ol>
+    ${skippedBlock(path)}`;
+
+  ui.path.querySelectorAll("[data-done]").forEach((button) => {
+    button.addEventListener("click", () => markDone(button.dataset.done));
+  });
+}
+
+function stepRow(step) {
+  const done = step.status === "DONE";
+  const blocked = blockedBy(step.stepId);
+  const prereqs = (step.prerequisites || []).length
+    ? `<div class="trail">needs ${(step.prerequisites || []).map((p) => escapeHtml(stepLabel(p))).join(", ")}</div>`
+    : "";
+  const resources = (step.resources || [])
+    .map((r) => `<a href="${escapeHtml(r.url)}" target="_blank" rel="noopener">${escapeHtml(r.title)}</a>`)
+    .join(" &nbsp;·&nbsp; ");
+
+  return `<li class="${done ? "is-done" : ""}">
+    <div class="idx">${done ? "&#10003;" : ""}</div>
+    <div class="body">
+      <div class="title">${escapeHtml(step.title)}</div>
+      <div class="meta"><b>${minutes(step.estMinutes)}</b> · <span class="badge ${done ? "done" : "todo"}">${done ? "done" : "to do"}</span>
+        ${step.origin === "AI" ? ' <span class="badge ai">AI</span>' : ""}</div>
+      <div class="meta">${escapeHtml(step.why)}</div>
+      ${prereqs}
+      ${resources ? `<div class="trail">${resources}</div>` : ""}
+      ${blocked ? `<div class="trail" style="color:var(--danger)">blocked by ${escapeHtml(blocked.join(", "))}</div>` : ""}
+    </div>
+    <div class="actions">
+      <button class="small" data-done="${escapeHtml(step.stepId)}" ${done || blocked ? "disabled" : ""}>
+        ${done ? "Done" : "Mark done"}
+      </button>
+    </div>
+  </li>`;
+}
+
+function skippedBlock(path) {
+  if (!path.skipped.length) return "";
+  const rows = path.skipped
+    .map((s) => `<li><span class="id">${escapeHtml(s.title)}</span><span class="why">${escapeHtml(s.reason)}</span></li>`)
+    .join("");
+  return `<details style="margin-top:14px">
+      <summary class="meta" style="cursor:pointer">Skipped ${path.skipped.length} steps — you already have these</summary>
+      <ul class="gapList">${rows}</ul>
+    </details>`;
+}
+
+/** The progress report is what decides "blocked", so the page never guesses. */
+function blockedBy(stepId) {
+  const blocked = (state.progress && state.progress.blockedSteps) || [];
+  const found = blocked.find((b) => b.stepId === stepId);
+  return found ? found.blockedBy : null;
+}
+
+/* -------------------------------------------------------- 4: progress panel */
+
+async function markDone(stepId) {
+  say(`Marking ${stepLabel(stepId)} done…`);
+  state.path = await api("POST", `/api/profiles/${state.profileId}/path/steps/${encodeURIComponent(stepId)}/complete`);
+  rememberTitles(state.path);
+  // Only refreshProgress renders: the buttons' disabled state comes from the fresh
+  // `blockedSteps`, and painting the completed path first would show just-finished
+  // steps' neighbours as clickable for a moment.
+  await refreshProgress();
+  const next = state.progress.nextStep;
+  say(next ? `Done. Next up: ${stepLabel(next)}` : "Path complete. That is the whole thing done.", "ok");
+  note(`Completed ${stepId}`);
+}
+
+/**
+ * Re-reads the report and repaints the path, in that order.
+ *
+ * The order matters: a step's "Mark done" button is disabled from the report's `blockedSteps`, so
+ * painting the path from a stale report would offer buttons for steps that are not yet unlocked.
+ */
+async function refreshProgress() {
+  if (!state.path) return;
+  await loadProgress();
+  renderPath();
+}
+
+/** Fetches the report and paints the progress panel, without touching the path. */
+async function loadProgress() {
+  state.progress = await api("GET", `/api/profiles/${state.profileId}/progress`);
+  renderProgress();
+}
+
+function renderProgress() {
+  const p = state.progress;
+  if (!p) return;
+  const done = p.doneCount;
+  const total = p.totalCount;
+
+  ui.progress.innerHTML = `
+    <div class="bar"><div style="width:${p.percent}%"></div></div>
+    <div class="barLabel"><span>${done} of ${total} steps</span><span>${p.percent}%</span></div>
+    <div class="totals" style="margin-top:16px">
+      <div class="total"><div class="v">${minutes(p.minutesDone)}</div><div class="k">done</div></div>
+      <div class="total"><div class="v">${minutes(p.minutesRemaining)}</div><div class="k">left</div></div>
+    </div>
+    <div class="next">
+      <div class="k">${p.complete ? "Status" : "Next step"}</div>
+      <div class="v">${p.complete ? "Path complete — nothing left to do." : escapeHtml(stepLabel(p.nextStep))}</div>
+    </div>
+    ${p.blockedSteps.length
+      ? `<div class="notice model" style="margin-top:14px">${p.blockedSteps.length} step${p.blockedSteps.length === 1 ? "" : "s"} still blocked by unfinished prerequisites.</div>`
+      : ""}`;
+}
+
+/* ------------------------------------------- 5: missed days + reorder move */
+
+async function replan() {
+  const body = {
+    missedDays: Number(el("missedDays").value),
+    newMinutesPerDay: Number(el("newPace").value),
+  };
+  ui.replanOut.innerHTML = "";
+  say("Re-planning around the days you lost…");
+  state.path = await api("POST", `/api/profiles/${state.profileId}/replan`, body);
+  rememberTitles(state.path);
+  renderPath();
+  await refreshProgress();
+  ui.replanOut.innerHTML = `<div class="notice">${escapeHtml(state.path.replanNote || "Re-planned.")}</div>`;
+  say(`Re-planned: now ${state.path.estimatedDays} days at ${state.path.minutesPerDay} min/day.`, "ok");
+  note(`Re-planned with ${body.missedDays} missed days`);
+}
+
+/**
+ * Refills the "step to move" choices from the current path.
+ *
+ * Called after anything that reorders or completes steps, so it keeps the learner's selection when
+ * that step is still in the path — losing the thing you are arguing about every time you press a
+ * button makes a two-move argument impossible to follow on screen.
+ */
+function renderStepChoices() {
+  const path = state.path;
+  if (!path) return;
+  const previous = ui.reorderStep.value;
+  ui.reorderStep.innerHTML = path.steps
+    .map((s, i) => `<option value="${escapeHtml(s.stepId)}">${i} — ${escapeHtml(s.title)}</option>`)
+    .join("");
+  if (previous && path.steps.some((s) => s.stepId === previous)) ui.reorderStep.value = previous;
+  ui.reorderPos.max = String(Math.max(path.steps.length - 1, 0));
+}
+
+async function proposeReorder() {
+  const stepId = ui.reorderStep.value;
+  const newPosition = Number(ui.reorderPos.value);
+  if (!stepId) throw new Error("Pick a step to move.");
+
+  ui.reorderOut.innerHTML = "";
+  say("Asking the model whether that move teaches well…");
+  const result = await api("POST", `/api/profiles/${state.profileId}/path/reorder-proposal`, { stepId, newPosition });
+
+  const badge = result.verdict === "ACCEPT"
+    ? '<span class="badge accept">Accept</span>'
+    : '<span class="badge reject">Reject</span>';
+
+  ui.reorderOut.innerHTML = `<div class="verdictBox">
+      ${badge}
+      <span class="meta">move ${escapeHtml(stepLabel(result.stepId))} to position ${result.requestedPosition}
+        · ${result.applied ? "applied to your path" : "path unchanged"}</span>
+      <div class="ex">${escapeHtml(result.explanation)}</div>
+      ${result.notice ? `<div class="notice model" style="margin-bottom:0">${escapeHtml(result.notice)}</div>` : ""}
+    </div>`;
+
+  say(`${result.verdict} — ${result.applied ? "the move was applied." : "nothing changed."}`,
+    result.verdict === "ACCEPT" ? "ok" : "");
+  note(`Reorder proposal ${result.stepId} → ${result.requestedPosition}: ${result.verdict}`);
+
+  if (result.applied) await reloadPath();
+}
+
+/* ------------------------------------------------- demo profile + wiring */
+
+function loadDemoProfile() {
+  ui.skillRows.innerHTML = "";
+  // A confident Python developer: enough coverage to skip real work, not all of it.
+  addSkillRow("Python", 4, 5);
+  addSkillRow("Git", 3, 4);
+  addSkillRow("SQL", 2, 2);
+  const preset = state.goals.findIndex((g) => g.label === "Kotlin + Spring Boot backend");
+  el("goalPreset").value = String(preset < 0 ? 0 : preset);
+  applyPreset(preset < 0 ? 0 : preset);
+  el("minutesPerDay").value = "45";
+  say("Demo profile ready: a Python developer moving to Kotlin and Spring Boot. Create it.", "ok");
+}
+
+function wire() {
+  el("goalPreset").addEventListener("change", (e) => applyPreset(Number(e.target.value)));
+  el("addSkillRow").addEventListener("click", () => addSkillRow("", 3, 1));
+
+  el("addTarget").addEventListener("click", () => {
+    const input = el("goalTarget");
+    const id = state.skillIdByName.get(input.value.trim().toLowerCase());
+    if (!id) { say(`Unknown goal target: ${input.value || "(nothing typed)"}`, "err"); return; }
+    if (!state.targets.includes(id)) state.targets.push(id);
+    input.value = "";
+    renderTargets();
+  });
+
+  ui.targetChips.addEventListener("click", (e) => {
+    const id = Number(e.target.dataset.target);
+    if (!id) return;
+    state.targets = state.targets.filter((t) => t !== id);
+    renderTargets();
+  });
+
+  el("createBtn").addEventListener("click", run(createProfile));
+  el("resetBtn").addEventListener("click", run(loadDemoProfile));
+  el("generateBtn").addEventListener("click", run(generatePath));
+  el("reloadPathBtn").addEventListener("click", run(reloadPath));
+  el("replanBtn").addEventListener("click", run(replan));
+  el("reorderBtn").addEventListener("click", run(proposeReorder));
+}
+
+/** Every button click shares one failure path: the error text is the UI. */
+function run(action) {
+  return async () => {
+    try {
+      await action();
+    } catch (error) {
+      say(error.message || String(error), "err");
+    }
+  };
+}
+
+wire();
+loadCatalog()
+  .then(loadDemoProfile)
+  .catch((error) => say(`Could not load the catalog: ${error.message}`, "err"));
+</script>
+</body>
+</html>
