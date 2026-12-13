@@ -39,3 +39,9 @@ out/
 ### Kotlin ###
 .kotlin
 .env
+
+### Demo data
+# The file-backed H2 database the `demo` profile writes (see skills.config.DemoDataLoader).
+# It holds the seeded learner profile and their path, which is machine state, not source.
+/upskill.mv.db
+/upskill.trace.db

@@ -27,6 +27,21 @@ data class ProfileResponse(
     val skills: List<SkillAssessmentResponse>,
 )
 
+/**
+ * One profile in the `GET /api/profiles` list: enough to choose it, and nothing that costs a lookup.
+ *
+ * The assessments are omitted on purpose - a picker sorts by goal, and the skills of whichever profile
+ * is chosen come back from `GET /api/profiles/{id}`.
+ */
+data class ProfileSummaryResponse(
+    val id: String,
+    val createdAt: Instant,
+    val goalLabel: String,
+    val goalType: String,
+    val minutesPerDay: Int,
+    val skillCount: Int,
+)
+
 /** A skill id paired with the name resolved from the taxonomy. */
 data class ProfileSkillReference(
     val skillId: Int,

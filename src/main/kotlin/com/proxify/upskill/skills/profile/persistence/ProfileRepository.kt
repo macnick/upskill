@@ -5,6 +5,7 @@ import com.proxify.upskill.skills.profile.LearningGoal
 import com.proxify.upskill.skills.profile.ProfileNotFoundException
 import com.proxify.upskill.skills.profile.SkillAssessment
 import com.proxify.upskill.skills.profile.SkillProfile
+import org.springframework.data.domain.Sort
 import org.springframework.data.jdbc.core.JdbcAggregateTemplate
 import org.springframework.stereotype.Repository
 import tools.jackson.core.JacksonException
@@ -30,8 +31,25 @@ class ProfileRepository(
         return profile
     }
 
-    fun findByIdOrThrow(id: UUID): SkillProfile =
-        template.findById(id, SkillProfileEntity::class.java)?.toDomain(mapper) ?: throw ProfileNotFoundException(id)
+    fun findByIdOrThrow(id: UUID): SkillProfile = findByIdOrNull(id) ?: throw ProfileNotFoundException(id)
+
+    fun findByIdOrNull(id: UUID): SkillProfile? {
+        val entity = template.findById(id, SkillProfileEntity::class.java)
+        return entity?.toDomain(mapper)
+    }
+
+    /**
+     * The most recently created profiles, newest first, at most [limit] of them.
+     *
+     * Bounded and ordered newest-first because the only caller is a picker that shows what was worked
+     * on last; an unbounded `findAll` would grow the response for every run ever recorded while a
+     * reader could only ever use the top of it.
+     */
+    fun findRecent(limit: Int): List<SkillProfile> =
+        template
+            .findAll(SkillProfileEntity::class.java, Sort.by(Sort.Direction.DESC, "createdAt"))
+            .take(limit)
+            .map { it.toDomain(mapper) }
 
     private fun SkillProfile.toEntity(): SkillProfileEntity =
         SkillProfileEntity(

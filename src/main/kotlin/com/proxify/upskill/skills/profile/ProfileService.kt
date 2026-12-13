@@ -21,7 +21,20 @@ class ProfileService(
     private val taxonomy: SkillTaxonomy,
     private val clock: Clock,
 ) {
-    fun create(request: CreateProfileRequest): SkillProfile {
+    fun create(request: CreateProfileRequest): SkillProfile = create(UUID.randomUUID(), request)
+
+    /**
+     * Creates the profile under the caller's [id] rather than a generated one.
+     *
+     * The one-argument [create] is right for the API, where the server owns identifiers. Seeding needs the
+     * other variant: a demo persona that got a fresh UUID on every boot could not be reopened by a
+     * documented link, and re-running the seeder would accumulate a copy of the same learner each time
+     * instead of noticing the first one is already there.
+     */
+    fun create(
+        id: UUID,
+        request: CreateProfileRequest,
+    ): SkillProfile {
         val skillIds = request.skills.map { it.skillId }
         val targetIds = request.goal.targetSkillIds
         rejectUnknown(skillIds + targetIds)
@@ -37,7 +50,7 @@ class ProfileService(
         val skills = request.skills.map { SkillAssessment(skillId = it.skillId, level = it.level, years = it.years) }
         val profile =
             SkillProfile(
-                id = UUID.randomUUID(),
+                id = id,
                 createdAt = Instant.now(clock),
                 goal = goal,
                 skills = skills,
@@ -46,6 +59,23 @@ class ProfileService(
     }
 
     fun get(id: UUID): SkillProfile = repository.findByIdOrThrow(id)
+
+    /** The stored profile, or null when [id] was never created. */
+    fun find(id: UUID): SkillProfile? = repository.findByIdOrNull(id)
+
+    /**
+     * The most recently created profiles, newest first.
+     *
+     * The service layer exists so callers never reach past it at the repository, and a picker needs
+     * exactly this. [limit] is required rather than defaulted so no caller accidentally turns the
+     * endpoint into a full table scan.
+     */
+    fun list(limit: Int): List<SkillProfile> {
+        require(limit in MIN_LIST_LIMIT..MAX_LIST_LIMIT) {
+            "limit must be in $MIN_LIST_LIMIT..$MAX_LIST_LIMIT, was $limit"
+        }
+        return repository.findRecent(limit)
+    }
 
     /** Maps to the API shape, resolving each assessed skill's name from the taxonomy. */
     fun toResponse(profile: SkillProfile): ProfileResponse =
@@ -89,4 +119,9 @@ class ProfileService(
     private fun skillName(skillId: Int): String = taxonomy.byId(skillId)?.name ?: "Skill $skillId"
 
     private fun skillReference(skillId: Int): ProfileSkillReference = ProfileSkillReference(skillId, skillName(skillId))
+
+    companion object {
+        const val MIN_LIST_LIMIT = 1
+        const val MAX_LIST_LIMIT = 100
+    }
 }

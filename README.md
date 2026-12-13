@@ -48,6 +48,61 @@ Done with the five core capabilities? Go further with features of your own, and 
 - Any interface works: API, command line or UI.
 - Your README explains how to run it locally.
 
+The service is a single Spring Boot application that serves both the JSON API and a one-page UI:
+
+```bash
+./gradlew bootRun
+```
+
+Then open <http://localhost:8080/>. Without a database configuration Boot hands out an in-memory H2,
+so every launch starts empty. An LLM is used only if `LLM_BASE_URL`, `LLM_API_KEY` (or
+`OPENROUTER_API_KEY`) and `LLM_MODEL` are set in the environment; when they are not, or when the
+provider does not answer well, the plan is produced by the rule-based planner and the UI says so.
+
+## Running the demo
+
+Two profiles exist so that a recording can start from a working screen instead of a form.
+
+**The seeded persona** — a Python developer with three years of backend work moving to Kotlin and
+Spring Boot:
+
+```bash
+./gradlew bootRun --args='--spring.profiles.active=demo'
+```
+
+Boot finishes by printing the one link worth opening:
+
+```
+Demo persona "Kotlin + Spring Boot backend": 4 assessed skill(s), goal at 30 min/day,
+  path of 29 steps (2055 minutes, ~69 days), source FALLBACK.
+Demo page: http://localhost:8080/?profile=00000000-0000-0000-0000-000000000015
+```
+
+That link opens the page with the persona's gaps, path and progress already on screen. The persona is
+stored in a **file**, `./upskill.mv.db`, not in memory, so a half-completed path survives a restart and
+a second take of the recording starts where the first one stopped. The profile id is fixed for the same
+reason: the link above is the link tomorrow. Seeding is idempotent — a second boot logs
+`already stored` and leaves the progress alone. To start over, stop the app and delete the file. The
+persona itself is configuration (`upskill.demo.*` in `src/main/resources/application-demo.yml`), so
+changing who the demo is about is a YAML edit, not a code change.
+
+**The failure switch** — same persona, same page, but every model call fails, so the fallback is on
+demand rather than by accident:
+
+```bash
+./gradlew bootRun --args='--spring.profiles.active=demo,demo-offline'
+```
+
+`demo-offline` only overrides the transport: the endpoint becomes `http://localhost:1/v1` with a
+one-second timeout, and the path is regenerated so the badge cannot be left over from an earlier run.
+Learning-path responses then come back with `"source": "FALLBACK"` and a `notice` saying the provider
+could not be reached, which the UI shows next to a **Fallback plan** badge. Restart without
+`demo-offline` to get the model back.
+
+Both runs also seed nothing that the UI cannot reach: `GET /api/profiles` lists saved profiles newest
+first, and the page's **Saved profile** dropdown uses it, so saved work is reopenable without knowing a
+UUID.
+
 ## Submission checklist
 
 | Item | What we need |

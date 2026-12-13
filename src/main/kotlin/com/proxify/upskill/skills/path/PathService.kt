@@ -62,7 +62,10 @@ class PathService(
     }
 
     /** The stored path for [profileId], or [PathNotFoundException] if none has been generated. */
-    fun get(profileId: UUID): StoredPath = repository.findById(profileId) ?: throw PathNotFoundException(profileId)
+    fun get(profileId: UUID): StoredPath = find(profileId) ?: throw PathNotFoundException(profileId)
+
+    /** The stored path for [profileId], or null when one has never been generated. */
+    fun find(profileId: UUID): StoredPath? = repository.findById(profileId)
 
     /** Maps to the API shape, resolving each step's content from the catalog by id. */
     fun toResponse(path: StoredPath): PathResponse =

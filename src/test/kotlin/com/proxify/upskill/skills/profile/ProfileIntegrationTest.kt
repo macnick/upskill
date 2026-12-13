@@ -10,6 +10,7 @@ import org.springframework.core.ParameterizedTypeReference
 import org.springframework.http.HttpStatusCode
 import org.springframework.http.MediaType
 import org.springframework.web.client.RestClient
+import java.util.Comparator
 import java.util.UUID
 
 private typealias JsonObject = Map<String, Any?>
@@ -86,6 +87,38 @@ class ProfileIntegrationTest {
     }
 
     @Test
+    fun `the list endpoint returns profiles newest first with a summary of each`() {
+        val first = createProfile(bodyWithLabel("First goal")).requireId()
+        val second = createProfile(bodyWithLabel("Second goal")).requireId()
+
+        val listed = list("100")
+        val ids = listed.map { it["id"] }
+
+        assertThat(ids).contains(first, second)
+        // Newest first is what makes the page's picker usable. Compared as instants rather than as the
+        // JSON text, whose fractional part is omitted when the nanoseconds happen to be zero and which
+        // would then order "…:23.5Z" below "…:23Z".
+        val stamps = listed.map { java.time.Instant.parse(it["createdAt"].toString()) }
+        assertThat(stamps).isSortedAccordingTo(Comparator.reverseOrder<java.time.Instant>())
+
+        val summary = requireNotNull(listed.firstOrNull { it["id"] == first })
+        assertThat(summary.keys)
+            .containsExactlyInAnyOrder("id", "createdAt", "goalLabel", "goalType", "minutesPerDay", "skillCount")
+        assertThat(summary["goalLabel"]).isEqualTo("First goal")
+        assertThat(summary["skillCount"]).isEqualTo(1)
+    }
+
+    @Test
+    fun `the list endpoint bounds how many profiles a caller may ask for`() {
+        createProfile(VALID_BODY)
+
+        assertThat(list("1")).hasSize(1)
+
+        assertThat(statusOfList("0")).isEqualTo(400)
+        assertThat(statusOfList("101")).isEqualTo(400)
+    }
+
+    @Test
     fun `skill search filters case-insensitively and an empty query returns the whole taxonomy`() {
         val spring = skills("spring")
         val all = skills("")
@@ -120,6 +153,29 @@ class ProfileIntegrationTest {
             .retrieve()
             .onStatus(HttpStatusCode::isError, IGNORE_ERRORS)
             .toEntity(MAP_TYPE)
+
+    private fun list(limit: String): JsonList =
+        client
+            .get()
+            .uri("$PROFILES_URL?limit=$limit")
+            .retrieve()
+            .body(LIST_OF_MAPS)
+            .orEmpty()
+
+    private fun statusOfList(limit: String): Int =
+        client
+            .get()
+            .uri("$PROFILES_URL?limit=$limit")
+            .retrieve()
+            .onStatus(HttpStatusCode::isError, IGNORE_ERRORS)
+            .toBodilessEntity()
+            .statusCode
+            .value()
+
+    private fun bodyWithLabel(label: String): String = VALID_BODY.replace("Kotlin + Spring Boot backend", label)
+
+    private fun org.springframework.http.ResponseEntity<JsonObject>.requireId(): String =
+        requireNotNull(body?.get("id")) { "profile creation returned no id" } as String
 
     private fun skills(query: String): JsonList = jsonList("/api/skills?q=$query")
 

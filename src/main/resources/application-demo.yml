@@ -1,0 +1,57 @@
+# The `demo` profile: seed one learner, keep them between restarts, and print a link to open.
+#
+#     ./gradlew bootRun --args='--spring.profiles.active=demo'
+#
+# What each setting is for:
+#
+#  - `spring.datasource.url` moves H2 out of memory and into a file, so the persona and their progress
+#    survive a restart. Boot's default (no url at all) is an in-memory database, which would mean
+#    re-seeding from zero and losing a half-finished path every time the demo is relaunched. The file
+#    sits at the repository root and is gitignored: it is machine state, not source.
+#  - `spring.sql.init.mode` has to be `always` here. Boot only runs `schema.sql` when it recognises the
+#    datasource URL as embedded, and it recognises `jdbc:h2:mem:` but not `jdbc:h2:file:` - with the
+#    default `embedded` mode the demo boots against an empty file and dies on the first query. Setting it
+#    to `always` is safe because `schema.sql` creates both tables with `IF NOT EXISTS`, so the second boot
+#    against a populated file is a no-op rather than a reset.
+#  - `ddl-auto` is not set because `schema.sql` on the classpath already defines both tables exactly as
+#    the repositories expect them; generating a second schema on top would only disagree with it.
+#  - `upskill.demo` is the persona. Bind target: `skills.config.DemoProperties`.
+#  - The LLM is left alone here. With only `demo` active the service calls a real model if a key is
+#    configured, and falls back if it is not — which is itself the thing worth showing. To guarantee
+#    the fallback, add `demo-offline` as well.
+spring:
+  datasource:
+    url: jdbc:h2:file:${UPSKILL_DEMO_DB:./upskill}
+    driver-class-name: org.h2.Driver
+    username: upskill
+    password: ""
+  sql:
+    init:
+      mode: always
+
+upskill:
+  demo:
+    # Fixed so the link in the log is the same link in the README tomorrow.
+    profile-id: 00000000-0000-0000-0000-000000000015
+    goal-type: STACK
+    goal-label: Kotlin + Spring Boot backend
+    # 124 = Kotlin, 80 = Spring Boot.
+    target-skill-ids: 124,80
+    minutes-per-day: 30
+    # Three years of Python backend work: 75 Python, 92 SQL, 377 REST API, 13 Docker.
+    skills:
+      - skill-id: 75
+        level: 4
+        years: 3.0
+      - skill-id: 92
+        level: 3
+        years: 3.0
+      - skill-id: 377
+        level: 3
+        years: 2.5
+      - skill-id: 13
+        level: 2
+        years: 1.0
+    # A stored path is kept, along with its step statuses and re-plan note, so a second take of a
+    # recording continues where the first one stopped.
+    regenerate-path: false

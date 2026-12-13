@@ -402,6 +402,12 @@
 
     <div class="fields">
       <div class="wide">
+        <label for="savedProfiles">Saved profile</label>
+        <select id="savedProfiles">
+          <option value="">— start a new profile —</option>
+        </select>
+      </div>
+      <div class="wide">
         <label for="goalPreset">Goal preset</label>
         <select id="goalPreset"></select>
       </div>
@@ -543,6 +549,7 @@ const state = {
   skills: [],          // taxonomy: every skill id -> name
   skillIdByName: new Map(),
   goals: [],           // goal presets
+  saved: [],           // profiles the service already has, newest first
   profileId: null,
   gaps: null,
   path: null,
@@ -564,7 +571,11 @@ const ui = {
 
 let pending = 0;
 
-async function api(method, url, body) {
+/**
+ * One fetch for every call. `tolerateNotFound` is for the places where 404 is an answer rather than a
+ * failure — asking whether a profile has a path, for instance, where "not yet" is the empty state.
+ */
+async function api(method, url, body, tolerateNotFound = false) {
   pending += 1;
   ui.statusBox.classList.add("busy");
   try {
@@ -575,8 +586,9 @@ async function api(method, url, body) {
     });
     const text = await response.text();
     const payload = text ? JSON.parse(text) : null;
-    if (!response.ok) throw new Error(problemText(payload) || `${response.status} ${response.statusText}`);
-    return payload;
+    const absent = tolerateNotFound && response.status === 404;
+    if (!response.ok && !absent) throw new Error(problemText(payload) || `${response.status} ${response.statusText}`);
+    return absent ? null : payload;
   } finally {
     pending -= 1;
     if (pending === 0) ui.statusBox.classList.remove("busy");
@@ -610,6 +622,11 @@ function note(message) {
   ui.log.innerHTML = `<div class="meta"><b>${time}</b> ${escapeHtml(message)}</div>` + ui.log.innerHTML;
 }
 
+/** The one way an empty panel is worded, so "nothing here" never looks like "failed to load". */
+function emptyPanel(message) {
+  return `<p class="empty">${escapeHtml(message)}</p>`;
+}
+
 function escapeHtml(value) {
   const div = document.createElement("div");
   div.textContent = String(value ?? "");
@@ -631,7 +648,11 @@ function minutes(min) {
 /* ------------------------------------------------------------- catalog load */
 
 async function loadCatalog() {
-  const [skills, goals] = await Promise.all([api("GET", "/api/skills"), api("GET", "/api/goals")]);
+  const [skills, goals, saved] = await Promise.all([
+    api("GET", "/api/skills"),
+    api("GET", "/api/goals"),
+    api("GET", "/api/profiles?limit=20", undefined, true),
+  ]);
   state.skills = skills;
   state.skillIdByName = new Map(skills.map((s) => [s.name.toLowerCase(), s.id]));
 
@@ -644,6 +665,90 @@ async function loadCatalog() {
     .map((g, i) => `<option value="${i}">${escapeHtml(g.label)} — ${escapeHtml(g.type)}</option>`)
     .join("");
   applyPreset(0);
+
+  state.saved = saved || [];
+  renderSavedProfiles();
+}
+
+/* ------------------------------------------------------ saved profiles ----- */
+
+/**
+ * The picker for work already stored.
+ *
+ * A profile is addressed by a UUID nobody can remember, so once the browser is pointed at
+ * `?profile=…` the natural next question is "what else is in here" — and after a restart, this select
+ * is the only way in that does not involve the log file.
+ */
+function renderSavedProfiles() {
+  const options = state.saved
+    .map((p) => `<option value="${escapeHtml(p.id)}">${escapeHtml(savedLabel(p))}</option>`)
+    .join("");
+  el("savedProfiles").innerHTML = `<option value="">— start a new profile —</option>${options}`;
+}
+
+/**
+ * Moves the picker to the profile now on screen, so the control agrees with the data.
+ *
+ * Only when the id is actually in the list: a deep link to a profile outside the fetched page of saved
+ * profiles leaves the picker on "start a new profile" rather than showing a value it cannot label.
+ */
+function selectSavedProfile(profileId) {
+  const select = el("savedProfiles");
+  select.value = state.saved.some((p) => p.id === profileId) ? profileId : "";
+}
+
+function savedLabel(profile) {
+  const when = new Date(profile.createdAt).toLocaleDateString();
+  return `${profile.goalLabel} · ${profile.skillCount} skill${profile.skillCount === 1 ? "" : "s"} · ${when}`;
+}
+
+/**
+ * Opens a stored profile: gaps, path and progress in one go, so the screen is never half-loaded.
+ *
+ * The path is fetched with 404 allowed, because a profile that has never been generated is a normal
+ * state and the path panel's own empty text says that better than an error would. The form is filled
+ * from the stored profile rather than left showing whatever was typed before, so what is on screen
+ * always matches what is selected.
+ */
+async function openProfile(profileId) {
+  const profile = await api("GET", `/api/profiles/${profileId}`);
+  state.profileId = profile.id;
+  state.gaps = null;
+  state.path = null;
+  state.progress = null;
+  state.targets = profile.targetSkills.map((s) => s.skillId);
+
+  fillFormFrom(profile);
+  selectSavedProfile(profile.id);
+  enablePathControls(true);
+  // Clear before fetching: renderPath and renderProgress both keep their previous content when there
+  // is nothing to draw, so a profile with no path would otherwise inherit the one you were just looking
+  // at — and a viewer cannot tell a stale panel from a real one.
+  ui.path.innerHTML = emptyPanel("No path yet.");
+  ui.progress.innerHTML = emptyPanel("No progress yet.");
+  ui.reorderOut.innerHTML = "";
+  ui.replanOut.innerHTML = "";
+
+  state.gaps = await api("GET", `/api/profiles/${profileId}/gaps`);
+  renderGaps();
+  state.path = await api("GET", `/api/profiles/${profileId}/path`, undefined, true);
+  rememberTitles(state.path);
+  await loadProgress();
+  renderPath();
+
+  const source = state.path ? `path by ${state.path.source.toLowerCase()}` : "no path yet";
+  say(`Opened "${profile.goalLabel}" — ${source}.`, "ok");
+  note(`Opened profile ${profile.id}`);
+}
+
+/** Mirrors a stored profile into the form. Levels and years come back as the service stored them. */
+function fillFormFrom(profile) {
+  ui.skillRows.innerHTML = "";
+  profile.skills.forEach((s) => addSkillRow(s.name, s.level, s.years));
+  el("goalType").value = profile.goalType;
+  el("goalLabel").value = profile.goalLabel;
+  el("minutesPerDay").value = String(profile.minutesPerDay);
+  renderTargets();
 }
 
 function parentName(skill) {
@@ -724,12 +829,16 @@ async function createProfile() {
   say(`Profile created for ${profile.goalLabel} — ${profile.minutesPerDay} min/day.`, "ok");
   note(`Created profile ${profile.id}`);
 
-  el("generateBtn").disabled = false;
-  el("reloadPathBtn").disabled = false;
-  el("replanBtn").disabled = false;
-  el("reorderBtn").disabled = false;
-
+  enablePathControls(true);
   await refreshGaps();
+}
+
+/** The four buttons that need a profile behind them. */
+function enablePathControls(enabled) {
+  el("generateBtn").disabled = !enabled;
+  el("reloadPathBtn").disabled = !enabled;
+  el("replanBtn").disabled = !enabled;
+  el("reorderBtn").disabled = !enabled;
 }
 
 async function refreshGaps() {
@@ -986,19 +1095,32 @@ async function proposeReorder() {
 
 function loadDemoProfile() {
   ui.skillRows.innerHTML = "";
-  // A confident Python developer: enough coverage to skip real work, not all of it.
-  addSkillRow("Python", 4, 5);
-  addSkillRow("Git", 3, 4);
-  addSkillRow("SQL", 2, 2);
-  const preset = state.goals.findIndex((g) => g.label === "Kotlin + Spring Boot backend");
-  el("goalPreset").value = String(preset < 0 ? 0 : preset);
+  // The same persona the `demo` Spring profile seeds (see skills.config.DemoProperties), so that
+  // creating this by hand and opening the seeded one are the same demonstration rather than two
+  // similar-looking ones with different gaps.
+  DEMO_SKILLS.forEach(([name, level, years]) => addSkillRow(name, level, years));
+  const preset = state.goals.findIndex((g) => g.label === DEMO_GOAL_LABEL);
   applyPreset(preset < 0 ? 0 : preset);
-  el("minutesPerDay").value = "45";
+  el("goalPreset").value = String(preset < 0 ? 0 : preset);
+  el("minutesPerDay").value = String(DEMO_MINUTES_PER_DAY);
   say("Demo profile ready: a Python developer moving to Kotlin and Spring Boot. Create it.", "ok");
 }
 
+const DEMO_GOAL_LABEL = "Kotlin + Spring Boot backend";
+const DEMO_MINUTES_PER_DAY = 30;
+const DEMO_SKILLS = [
+  ["Python", 4, 3],
+  ["SQL", 3, 3],
+  ["REST API", 3, 2.5],
+  ["Docker", 2, 1],
+];
+
 function wire() {
   el("goalPreset").addEventListener("change", (e) => applyPreset(Number(e.target.value)));
+  el("savedProfiles").addEventListener("change", (e) => {
+    const id = e.target.value;
+    if (id) run(openProfile(id))();
+  });
   el("addSkillRow").addEventListener("click", () => addSkillRow("", 3, 1));
 
   el("addTarget").addEventListener("click", () => {
@@ -1036,10 +1158,26 @@ function run(action) {
   };
 }
 
+/**
+ * Opens the persona the `demo` profile seeded, when the URL asks for one.
+ *
+ * `?profile=<id>` is what the loader logs at the end of a boot with `--spring.profiles.active=demo`,
+ * so recording starts from a populated screen instead of a form. The id is trusted only as an id: the
+ * service still answers 404 for one it does not have, and that lands in the shared error path.
+ */
+function profileFromUrl() {
+  const params = new URLSearchParams(window.location.search);
+  const id = (params.get("profile") || "").trim();
+  return /^[0-9a-fA-F-]{36}$/.test(id) ? id : null;
+}
+
 wire();
 loadCatalog()
-  .then(loadDemoProfile)
-  .catch((error) => say(`Could not load the catalog: ${error.message}`, "err"));
+  .then(() => {
+    const id = profileFromUrl();
+    return id ? openProfile(id) : loadDemoProfile();
+  })
+  .catch((error) => say(`Could not open the demo: ${error.message}`, "err"));
 </script>
 </body>
 </html>

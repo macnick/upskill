@@ -3,6 +3,10 @@
 spring:
   application:
     name: UpSkill
+  # No `spring.datasource.url` on purpose: Boot then hands out an in-memory database, so a normal run
+  # starts empty and leaves nothing behind. The `demo` profile overrides this with a file (see
+  # application-demo.yml) because a demo persona that is rebuilt from scratch on every restart cannot
+  # keep a half-finished path between takes.
 
 management:
   endpoints:
