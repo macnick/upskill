@@ -1,130 +1,110 @@
-# Go beyond your stack  
+# UpSkill
 
-**Build learning paths in an unfamiliar stack**
+**Go beyond your stack** — Kotlin 2.4 on Spring Boot 4.2, Gradle Kotlin DSL, Java 21, Spring Data JDBC, H2.
 
-This repo contains the info to get you started with this challenge and submit your solution.
+UpSkill turns a developer's real skill profile into a learning path for a goal they have not reached
+yet. It reads a curated skill taxonomy and step catalog, works out what is missing, cleared and
+outright required, and asks a language model to order the gap into a path — each step carrying why
+it is next for *this* learner. The model is never trusted with the result: every answer is parsed,
+checked against eleven rules, repaired where it fell short, and replaced by a deterministic planner
+when it cannot be trusted, with the choice visible as a `source` flag on every response. Progress,
+re-planning after missed days, and a second agent that argues about step order all run on top of
+the same stored path.
 
-Questions go to the [#hackathon-2026](https://proxify.slack.com/archives/C0CM2646JDD) channel in the network Slack.
+## The five capabilities, and where they live
 
-## Your distance and stacks
+| Capability | Endpoint | What it does |
+|---|---|---|
+| Skill profile | `POST /api/profiles` · `GET /api/profiles/{id}` · `GET /api/profiles` | Stores self-assessed skills (id, level 1–5, years) plus a goal (type, label, target skill ids, minutes per day). |
+| Gap analysis | `GET /api/profiles/{id}/gaps` | Partitions the curriculum into `required`, `known`, `skippable` and `missing`, each step with a reason, walking the skill graph from the profile. |
+| Learning path | `POST /api/profiles/{id}/path` · `GET /api/profiles/{id}/path` | Generates (or re-generates, progress and all) and reads back the ordered path: per-step minutes and origin, totals, `estimatedDays`, `source` = `AI` or `FALLBACK`, and a `notice` when the model was not used. |
+| Progress check | `POST /api/profiles/{id}/path/steps/{stepId}/complete` · `GET /api/profiles/{id}/progress` · `POST /api/profiles/{id}/replan` | Marks steps DONE (idempotent, 409 while prerequisites are TODO), reports percent / next step / blocked steps, and re-plans pace and order after missed days. |
+| Agent feature | `POST /api/profiles/{id}/path/reorder-proposal` | Argues about the order: given `{stepId, newPosition}`, the model returns a verdict and an explanation, and an ACCEPT is applied and persisted. |
 
-Your distance (close, medium, or far) and available stacks are on your dashboard in the Proxify Hackathons app. Pick one stack for your solution and start building with it.
+Supporting reads: `GET /api/skills` and `GET /api/goals` (taxonomy for the UI). Everything is served
+as JSON under `/api/*` plus one static page at `/`; `/actuator/health` answers for liveness.
 
-## In this repo
+## How the agent feature works
 
-- **`README.md`**: the one you and your agents are reading now.
-- **`skills.json`:** the skill graph, a simplified version of Proxify's skill taxonomy.
-- **`.worklog/README.md`:** the work log template.
-- **`STACK_TIERS.md`:** the stack tiers table, showing the stacks in each distance for every home stack.
+- **Grounded prompt.** The model is never asked from memory. The user message carries the learner's
+  skills *by taxonomy name* ("Java (id 75)", never a bare number), the goal, and a closed list of
+  candidate step ids with titles, prerequisites and minutes — the `missing` set only, with cleared
+  steps listed separately as the only ids eligible for skipping.
+- **A schema stated exactly once.** The system message defines the role, the hard rules, and the
+  literal JSON shape (`{"steps":[{stepId, why, estMinutes}],"skipped":[{stepId, reason}]}`), and the
+  request also sets `response_format: json_object` at temperature 0.2. The schema is repeated in the
+  prompt because `json_object` guarantees parseable JSON, not the right keys.
+- **Validation before anything is used.** The reply is found with a brace-balancing scan (so markdown
+  fences and surrounding prose are tolerated), parsed into all-nullable DTOs that cannot throw, then
+  checked by `AiPlanValidator`: ids must exist in the catalog and come only from `missing`, no
+  duplicates, skips only from cleared steps and each with a non-blank reason, no step both scheduled
+  and skipped, prerequisites in order, estimates within the catalog's own bounds, non-empty unless
+  nothing is missing. Every defect is reported with the step id and a sentence.
+- **One retry, then stop.** A defective answer is asked again exactly once with the full problem list
+  appended ("Your previous answer had these problems: …"). A provider that never answered is not
+  asked again at all — only a bad answer can be improved by being corrected. Two model requests per
+  generation, never a third; one INFO log line per run records `source`, `llmCalls` and duration.
+- **Omitted steps are repaired, not punished.** A plan that leaves work out is not a violation, so it
+  is kept: the omissions are merged in and the whole result goes through a topological sort, so the
+  model's ordering survives wherever the prerequisite graph allows it and never breaks it. Merged
+  steps are marked `ADDED` and counted in a `notice`. Minutes always come from the catalog, never
+  from the model's estimate, so one step never costs two amounts.
+- **Fallback is a first-class answer.** A transport failure, an unusable second answer, or no API key
+  at startup all land on `FallbackPathPlanner` — same shape, topologically ordered, `source =
+  FALLBACK` and a `notice` like "AI planner unavailable, used rule-based plan: …". `LlmClient` never
+  throws: every outcome is `Success(text)` or `Failure(reason, kind ∈ TIMEOUT | HTTP_ERROR | EMPTY |
+  UNREACHABLE)`, and the UI shows a "Fallback plan" badge instead of an error. Timeouts are real and
+  configured (5s connect / 60s read; transport retries zero, because the planner — which can act on
+  a failure — owns the only retry).
 
-Clone this repo, then copy these files into your own new repository and build there. You can't push to this one. Your first commit in your own repository comes after kick-off.
-
-## What you need
-
-You need git and a coding agent signed in with your own account.
-
-**Never keep a secret.** No keys, tokens or `.env` values in your repo, your logs or the data your service stores.
-
-## The five core capabilities of your solution
-
-All five core capabilities must be shown working on screen in your demo.
-
-| Capability | It must |
-|---|---|
-| Skill profile | Store skills, levels, experience and goal (a role, a project or a new stack) of users. |
-| Gap analysis | List the skills missing for the goal, starting from the skill graph. Additional skills can be added or removed. |
-| Learning path | Show the path to achieve the missing skills. |
-| Progress check | Tell when a step is done, what comes next, and what happens if the path changes. |
-| Agent feature | Show how the use of LLM/agent changes the experience. |
-
-Judges score every entry the same way. Your video must show the five core capabilities working. Then we score how idiomatic your code is in the stack you built in, and how well your agent feature works, including when an LLM call fails.
-
-## Extensions
-
-Done with the five core capabilities? Go further with features of your own, and show each one in your video. Extensions don't add points, but if two shortlisted entries are tied, the one with more extensions wins.
-
-## Interface and running it
-
-- Any interface works: API, command line or UI.
-- Your README explains how to run it locally.
-
-The service is a single Spring Boot application that serves both the JSON API and a one-page UI:
-
-```bash
-./gradlew bootRun
-```
-
-Then open <http://localhost:8080/>. Without a database configuration Boot hands out an in-memory H2,
-so every launch starts empty. An LLM is used only if `LLM_BASE_URL`, `LLM_API_KEY` (or
-`OPENROUTER_API_KEY`) and `LLM_MODEL` are set in the environment; when they are not, or when the
-provider does not answer well, the plan is produced by the rule-based planner and the UI says so.
-
-## Running the demo
-
-Two profiles exist so that a recording can start from a working screen instead of a form.
-
-**The seeded persona** — a Python developer with three years of backend work moving to Kotlin and
-Spring Boot:
+## Running it
 
 ```bash
-./gradlew bootRun --args='--spring.profiles.active=demo'
+export LLM_BASE_URL=…      # OpenAI-compatible root; default https://openrouter.ai/api/v1
+export LLM_API_KEY=…       # bearer token; blank (or absent) means fallback-only mode
+export LLM_MODEL=…         # default nvidia/nemotron-3.5-lightning:free
+./gradlew bootRun          # API + page at http://localhost:8080/
 ```
 
-Boot finishes by printing the one link worth opening:
-
-```
-Demo persona "Kotlin + Spring Boot backend": 4 assessed skill(s), goal at 30 min/day,
-  path of 29 steps (2055 minutes, ~69 days), source FALLBACK.
-Demo page: http://localhost:8080/?profile=00000000-0000-0000-0000-000000000015
-```
-
-That link opens the page with the persona's gaps, path and progress already on screen. The persona is
-stored in a **file**, `./upskill.mv.db`, not in memory, so a half-completed path survives a restart and
-a second take of the recording starts where the first one stopped. The profile id is fixed for the same
-reason: the link above is the link tomorrow. Seeding is idempotent — a second boot logs
-`already stored` and leaves the progress alone. To start over, stop the app and delete the file. The
-persona itself is configuration (`upskill.demo.*` in `src/main/resources/application-demo.yml`), so
-changing who the demo is about is a YAML edit, not a code change.
-
-**The failure switch** — same persona, same page, but every model call fails, so the fallback is on
-demand rather than by accident:
+No key is a supported state, not a broken one: the app starts, logs one WARN, and every path comes
+back `FALLBACK`. Without a datasource URL you get in-memory H2, so a normal run starts empty.
 
 ```bash
-./gradlew bootRun --args='--spring.profiles.active=demo,demo-offline'
+./gradlew check            # ktlint + detekt + tests
 ```
 
-`demo-offline` only overrides the transport: the endpoint becomes `http://localhost:1/v1` with a
-one-second timeout, and the path is regenerated so the badge cannot be left over from an earlier run.
-Learning-path responses then come back with `"source": "FALLBACK"` and a `notice` saying the provider
-could not be reached, which the UI shows next to a **Fallback plan** badge. Restart without
-`demo-offline` to get the model back.
+**Demo profiles.** `./gradlew bootRun --args='--spring.profiles.active=demo'` seeds one persona —
+a Python developer with three years of backend work targeting Kotlin + Spring Boot at 30 min/day —
+into a *file* database (`./upskill.mv.db`, gitignored) so a half-completed path survives a restart,
+and prints a deep link `http://localhost:8080/?profile=00000000-0000-0000-0000-000000000015` to open
+directly; seeding is idempotent. Adding `demo-offline` points the transport at a port nothing
+listens on with a one-second timeout, so the fallback can be shown on cue.
 
-Both runs also seed nothing that the UI cannot reach: `GET /api/profiles` lists saved profiles newest
-first, and the page's **Saved profile** dropdown uses it, so saved work is reopenable without knowing a
-UUID.
+## Four decisions worth knowing
 
-## Submission checklist
+- **`RestClient`, not Spring AI.** One dependency, `spring-boot-starter-webmvc`, speaks the
+  OpenAI-compatible endpoint I already target; Spring AI would add a provider abstraction, its own
+  model classes and its failure vocabulary between me and a single `POST /chat/completions`. The
+  abstraction this project needed was not "which LLM library" but "what happens when the LLM
+  misbehaves", and that lives in `LlmClient`/`LlmResult` — a small seam I own and can exhaustively
+  test — rather than in a framework's retry layer.
+- **Package by feature.** `skills/profile`, `gap`, `path`, `progress`, plus `llm` and `catalog`. Each
+  feature holds its service, DTOs and errors together, with an `api` sub-package for controllers and
+  `persistence` for entities and repositories where it stores anything; `skills/config` (advice,
+  bean wiring, demo seeder) is the only shared code. A reviewer can read `gap/` without opening
+  `path/`, and deleting a feature is a directory, not an archaeology dig through `controller/`,
+  `service/` and `dto/` layers.
+- **MockK + springmockk over Mockito.** Kotlin is the language under test: `mockk` stubs `final`
+  classes and functions without a mocking-agent workaround, and `@MockkBean` lets a `@WebMvcTest`
+  slice replace exactly one bean. `PathServiceFailureTest` goes further and stays honest by keeping
+  the planner, parser, validator, both catalogs, the gap analysis and H2 real and substituting only
+  the model — with a hand-written fake, because seven scripted scenarios are a queue and a counter,
+  not a mock.
+- **Sealed `LlmResult`.** `complete()` returns `Success(text)` or `Failure(reason, kind)` and never
+  throws, so every caller `when`s over a closed set the compiler checks, instead of guessing which
+  exception type a flaky provider might raise. The kinds are deliberately coarse — a caller
+  decides *fall back* or *tell the user*, never a transport class — and `reason` is safe to show,
+  which keeps the fallback notice and the logs honest.
 
-| Item | What we need |
-|---|---|
-| Repository | A link to your code in your own public repository. |
-| README | Names the stack you built in and explains how to run the service locally. |
-| Stack | The stack you built in, entered in the submission form. |
-| Demo video | Up to 3 minutes, screen recording only. All five core capabilities running on screen. Host it anywhere (YouTube, Vimeo, Loom) and send the link. |
-| Decision log | Your main decisions and why you made them. Use the template, keep it under 200 lines, and be kind to the humans that will read it. |
-| Agent files | Your agent configuration as it lives in your repo (for example AGENTS.md, hooks, plugins, a `.claude` folder), plus any session logs your tool keeps. There's no set format. Remove paths, emails and account IDs from your logs before you submit. |
-| Git history | Keep it as it is: don't squash, rebase or force-push. |
-
-If your tool keeps no session logs, you can still submit your solution. The downside is that your agentic engineering practice will not be reviewed.
-
-## Where to submit
-
-Submit using the challenge page in the Proxify Hackathons app, **before Wed 9 Dec, 09:00 CET**. Results come on Mon 14 Dec, 12:00 CET.
-
-## Rules reminder
-
-- Solo.
-- No client code or client data in your repo, your video or your examples.
-- Your first commit comes after kick-off. Public templates, generators, libraries, plugins, and skills are fine; your own earlier code isn't, unless it's a public plugin or skill you wrote that other people already use.
-- Build in one of the stacks that was assigned based on your distance tier. Solutions built in a different stack are discarded.
-- Deadline: Wed 9 Dec, 09:00 CET.
+Decisions are logged with full reasoning in [.worklog/README.md](.worklog/README.md), one entry per
+`Dn`, each linked from a commit trailer.
