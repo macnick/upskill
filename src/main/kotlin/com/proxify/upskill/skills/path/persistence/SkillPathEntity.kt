@@ -1,6 +1,7 @@
 package com.proxify.upskill.skills.path.persistence
 
 import org.springframework.data.annotation.Id
+import org.springframework.data.annotation.Version
 import org.springframework.data.relational.core.mapping.Column
 import org.springframework.data.relational.core.mapping.Table
 import java.time.Instant
@@ -37,4 +38,12 @@ data class SkillPathEntity(
     val stepsJson: String,
     @Column("skipped_json")
     val skippedJson: String,
+    /**
+     * Concurrency token owned by Spring Data: `INSERT` starts it at 1 and every `UPDATE` carries a
+     * `WHERE "version" = ?` and writes `version + 1`, so a write built from a row someone else has
+     * changed since fails loudly instead of overwriting them.
+     */
+    @Version
+    @Column("version")
+    val version: Long = 0,
 )

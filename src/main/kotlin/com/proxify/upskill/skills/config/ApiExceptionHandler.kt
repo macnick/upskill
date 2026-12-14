@@ -1,6 +1,7 @@
 package com.proxify.upskill.skills.config
 
 import com.proxify.upskill.skills.path.PathNotFoundException
+import com.proxify.upskill.skills.path.PathVersionConflictException
 import com.proxify.upskill.skills.path.ReorderException
 import com.proxify.upskill.skills.path.ReorderStepNotFoundException
 import com.proxify.upskill.skills.path.ReorderValidationException
@@ -84,6 +85,22 @@ class ApiExceptionHandler {
         ).withProperty("profileId", exception.profileId.toString())
 
     /**
+     * The path changed underneath a request that was about to overwrite it (Decision D22).
+     *
+     * A 409 and not a 500 because nothing is broken - another request simply got there first, and
+     * the client's own copy of the path is stale. Re-reading the path and retrying is the correct
+     * client behaviour; marking progress already does that retry on the server's own behalf.
+     */
+    @ExceptionHandler(PathVersionConflictException::class)
+    fun handlePathConflict(exception: PathVersionConflictException): ProblemDetail =
+        problem(
+            status = HttpStatus.CONFLICT,
+            title = "Path changed concurrently",
+            detail = exception.messageOr("Another request changed this path first; reload it and retry"),
+            type = PATH_VERSION_CONFLICT_TYPE,
+        ).withProperty("profileId", exception.profileId.toString())
+
+    /**
      * Progress failures: a step that is not in this profile's path (404), and a step the path is not
      * ready for yet (409).
      *
@@ -132,7 +149,7 @@ class ApiExceptionHandler {
     @ExceptionHandler(ReorderException::class)
     fun handleReorder(exception: ReorderException): ProblemDetail =
         when (exception) {
-            is ReorderValidationException -> validationProblem(listOf(reorderViolation(exception)))
+            is ReorderValidationException -> validationProblem(listOf(exception.toViolation()))
 
             is ReorderStepNotFoundException ->
                 problem(
@@ -156,18 +173,14 @@ class ApiExceptionHandler {
 
     private fun Throwable.messageOr(fallback: String): String = message?.takeIf { it.isNotBlank() } ?: fallback
 
-    /** A proposal that cannot be carried out, described against the field that has to change. */
-    private fun reorderViolation(exception: ReorderValidationException): Violation =
-        Violation(exception.fieldName, exception.messageOr(FALLBACK_REORDER_VALIDATION))
-
     private companion object {
         private const val UNKNOWN_SKILL_TYPE = "https://upskill.dev/problems/unknown-skill"
         private const val DUPLICATE_SKILL_TYPE = "https://upskill.dev/problems/duplicate-skill"
         private const val PROFILE_NOT_FOUND_TYPE = "https://upskill.dev/problems/profile-not-found"
         private const val PATH_NOT_FOUND_TYPE = "https://upskill.dev/problems/path-not-found"
+        private const val PATH_VERSION_CONFLICT_TYPE = "https://upskill.dev/problems/path-version-conflict"
         private const val STEP_NOT_FOUND_TYPE = "https://upskill.dev/problems/step-not-found"
         private const val PREREQUISITES_INCOMPLETE_TYPE = "https://upskill.dev/problems/prerequisites-incomplete"
-        private const val FALLBACK_REORDER_VALIDATION = "The proposal cannot be carried out as it stands"
         private const val REORDER_STEP_NOT_FOUND_TYPE = "https://upskill.dev/problems/reorder-step-not-found"
         private const val MALFORMED_TYPE = "https://upskill.dev/problems/malformed-request-body"
     }
@@ -180,6 +193,10 @@ private data class Violation(
 )
 
 private fun FieldError.violation(): Violation = Violation(field, defaultMessage ?: "is invalid")
+
+/** A proposal that cannot be carried out, described against the field that has to change. */
+private fun ReorderValidationException.toViolation(): Violation =
+    Violation(fieldName, message?.takeIf { it.isNotBlank() } ?: FALLBACK_REORDER_VALIDATION)
 
 private fun ProblemDetail.withProperty(
     name: String,
@@ -224,3 +241,4 @@ private fun validationProblem(errors: List<Violation>): ProblemDetail =
 
 private const val DETAIL_NO_FIELDS = "Request body is invalid"
 private const val VALIDATION_TYPE = "https://upskill.dev/problems/validation-failed"
+private const val FALLBACK_REORDER_VALIDATION = "The proposal cannot be carried out as it stands"

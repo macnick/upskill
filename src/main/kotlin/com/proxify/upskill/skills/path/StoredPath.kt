@@ -44,6 +44,11 @@ data class SkippedStep(
  * not quite what is on screen - and is null when the path is exactly what the model returned. Like
  * [replanNote] it is a sentence meant for a learner, and unlike it, it belongs to the generation
  * rather than to any later re-plan, so re-planning leaves it alone.
+ *
+ * [version] is the concurrency token of the row this path was read from, not a fact about the plan:
+ * it is what lets [com.proxify.upskill.skills.path.persistence.PathRepository.update] refuse to
+ * overwrite a change made by a request that raced this one. Callers building a path that has never
+ * been stored leave it at 0; anything read back through the repository carries the real value.
  */
 data class StoredPath(
     val profileId: UUID,
@@ -56,6 +61,7 @@ data class StoredPath(
     val notice: String? = null,
     val steps: List<ScheduledStep>,
     val skipped: List<SkippedStep>,
+    val version: Long = 0,
 ) {
     init {
         require(steps.distinctBy { it.stepId }.size == steps.size) { "Stored path contains duplicate steps" }

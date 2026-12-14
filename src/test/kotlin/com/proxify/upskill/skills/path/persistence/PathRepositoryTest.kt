@@ -1,15 +1,19 @@
 package com.proxify.upskill.skills.path.persistence
 
 import com.proxify.upskill.skills.path.PathSource
+import com.proxify.upskill.skills.path.PathVersionConflictException
 import com.proxify.upskill.skills.path.ScheduledStep
 import com.proxify.upskill.skills.path.SkippedStep
 import com.proxify.upskill.skills.path.StepOrigin
 import com.proxify.upskill.skills.path.StepStatus
 import com.proxify.upskill.skills.path.StoredPath
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.dao.DataIntegrityViolationException
+import org.springframework.dao.OptimisticLockingFailureException
 import org.springframework.jdbc.core.JdbcTemplate
 import java.sql.Timestamp
 import java.time.Instant
@@ -67,9 +71,11 @@ class PathRepositoryTest(
                 skipped = listOf(SkippedStep("kotlin-collections-basics", "You rate Python 4/5")),
             )
 
-        repository.save(saved)
+        val stored = repository.save(saved)
 
-        assertThat(repository.findById(profileId)).isEqualTo(saved)
+        assertThat(repository.findById(profileId)).isEqualTo(stored)
+        // The store owns the version token: a fresh row starts at 1 no matter what the caller held.
+        assertThat(stored.version).isEqualTo(1)
     }
 
     @Test
@@ -89,9 +95,9 @@ class PathRepositoryTest(
             )
 
         repository.save(first)
-        repository.save(second)
+        val stored = repository.save(second)
 
-        assertThat(repository.findById(profileId)).isEqualTo(second)
+        assertThat(repository.findById(profileId)).isEqualTo(stored)
     }
 
     @Test
@@ -99,19 +105,84 @@ class PathRepositoryTest(
         val profileId = UUID.randomUUID()
         val steps = listOf(ScheduledStep("only-step", "Reason.", StepStatus.TODO))
         repository.save(pathWith(profileId, steps = steps))
+        val read = requireNotNull(repository.findById(profileId))
 
-        val replanned =
-            pathWith(
-                profileId,
-                replanNote = "Pace changed from 30 to 90 minutes a day.",
-                minutesPerDay = 90,
-                steps = steps,
-            )
+        val replanned = read.copy(replanNote = "Pace changed from 30 to 90 minutes a day.", minutesPerDay = 90)
 
-        repository.update(replanned)
+        val updated = repository.update(replanned)
 
         assertThat(repository.findById(profileId)?.minutesPerDay).isEqualTo(90)
         assertThat(repository.findById(profileId)?.replanNote).isEqualTo("Pace changed from 30 to 90 minutes a day.")
+        assertThat(updated.version).isEqualTo(read.version + 1)
+    }
+
+    /**
+     * A write built from a snapshot somebody else has already replaced must fail, not overwrite.
+     *
+     * This is the lost update: two requests read the same path, both mark a step done, and the
+     * second `UPDATE` arrives after the first. Before the version column the second write simply
+     * un-did the first; now its `WHERE "version" = ?` matches no row and the repository reports a
+     * conflict (Decision D22).
+     */
+    @Test
+    fun `updating a path from a snapshot that is no longer current conflicts`() {
+        val profileId = UUID.randomUUID()
+        val steps = listOf(ScheduledStep("only-step", "Reason.", StepStatus.TODO))
+        val stale = requireNotNull(repository.save(pathWith(profileId, steps = steps)))
+
+        repository.update(stale.copy(replanNote = "Written by the first request."))
+
+        assertThatThrownBy { repository.update(stale.copy(replanNote = "Written by a later request.")) }
+            .isInstanceOfSatisfying(PathVersionConflictException::class.java) { conflict ->
+                assertThat(conflict.profileId).isEqualTo(profileId)
+                assertThat(conflict).hasCauseInstanceOf(OptimisticLockingFailureException::class.java)
+            }
+        assertThat(repository.findById(profileId)?.replanNote).isEqualTo("Written by the first request.")
+    }
+
+    /**
+     * Overwriting a path that was never stored conflicts too.
+     *
+     * The old delete-then-insert made this a silent no-op, which hid real bugs - a re-plan that
+     * raced a deletion, or an update written against a profile id that never had a path. With a
+     * versioned `UPDATE` it is the same failure as any other stale write.
+     */
+    @Test
+    fun `updating a path that does not exist conflicts`() {
+        val ghost = listOf(ScheduledStep("ghost-step", "Reason.", StepStatus.TODO))
+
+        assertThatThrownBy { repository.update(pathWith(UUID.randomUUID(), replanNote = "Note.", steps = ghost)) }
+            .isInstanceOf(PathVersionConflictException::class.java)
+    }
+
+    /**
+     * A replacement that fails part-way leaves the previous path exactly as it was.
+     *
+     * [PathRepository.save] deletes then inserts; without a shared transaction a failure on the
+     * second statement would destroy a learner's path, including every DONE step, and leave the
+     * profile with nothing. The oversized notice is the cheapest reliable way to make the insert
+     * fail after the delete has run: the column cannot hold it.
+     */
+    @Test
+    fun `a replacement whose insert fails leaves the stored path untouched`() {
+        val profileId = UUID.randomUUID()
+        val original =
+            repository.save(
+                pathWith(
+                    profileId,
+                    steps =
+                        listOf(
+                            ScheduledStep("done-step", "Reason.", StepStatus.DONE),
+                            ScheduledStep("todo-step", "Reason.", StepStatus.TODO),
+                        ),
+                ),
+            )
+
+        val doomed = original.copy(notice = "x".repeat(600))
+
+        assertThatThrownBy { repository.save(doomed) }.isInstanceOf(DataIntegrityViolationException::class.java)
+
+        assertThat(repository.findById(profileId)).isEqualTo(original)
     }
 
     /**
@@ -149,17 +220,6 @@ class PathRepositoryTest(
     @Test
     fun `a profile with no stored path reads as null`() {
         assertThat(repository.findById(UUID.randomUUID())).isNull()
-    }
-
-    @Test
-    fun `updating a path that does not exist stores nothing`() {
-        val profileId = UUID.randomUUID()
-
-        val ghost = listOf(ScheduledStep("ghost-step", "Reason.", StepStatus.TODO))
-
-        repository.update(pathWith(profileId, replanNote = "Note.", steps = ghost))
-
-        assertThat(repository.findById(profileId)).isNull()
     }
 
     private fun pathWith(

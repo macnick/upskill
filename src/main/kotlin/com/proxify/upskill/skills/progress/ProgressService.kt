@@ -2,6 +2,7 @@ package com.proxify.upskill.skills.progress
 
 import com.proxify.upskill.skills.catalog.StepCatalog
 import com.proxify.upskill.skills.path.PathService
+import com.proxify.upskill.skills.path.PathVersionConflictException
 import com.proxify.upskill.skills.path.StepStatus
 import com.proxify.upskill.skills.path.StoredPath
 import com.proxify.upskill.skills.path.persistence.PathRepository
@@ -38,25 +39,59 @@ class ProgressService(
      * Idempotent: a step that is already DONE comes back without a write, so a client retrying a lost
      * response gets the same result instead of a second completion.
      *
+     * The write is compare-and-swap on the row version (Decision D22): if another request changed the
+     * path between reading it here and writing it back, this one would have silently undone that
+     * change, so it reloads the path and marks it once more instead - safe precisely because marking
+     * a step done twice is harmless, the same reason a client retry is. A second conflict is not
+     * retried further and surfaces as [PathVersionConflictException].
+     *
      * @throws com.proxify.upskill.skills.path.PathNotFoundException if the profile has no path yet
      * @throws StepNotFoundException if the step is not scheduled in this profile's path
      * @throws PrerequisitesIncompleteException if a step earlier in the path is still TODO
+     * @throws com.proxify.upskill.skills.path.PathVersionConflictException if the path keeps changing
+     *   underneath this request
      */
     fun complete(
         profileId: UUID,
         stepId: String,
+    ): StoredPath = completeAttempt(profileId, stepId, retried = false)
+
+    private fun completeAttempt(
+        profileId: UUID,
+        stepId: String,
+        retried: Boolean,
     ): StoredPath {
         val path = pathService.get(profileId)
-        val step = path.steps.firstOrNull { it.stepId == stepId } ?: throw StepNotFoundException(profileId, stepId)
+        val updated = withStepDone(path, stepId) ?: return path
+
+        return try {
+            repository.update(updated)
+        } catch (conflict: PathVersionConflictException) {
+            if (retried) throw conflict
+            completeAttempt(profileId, stepId, retried = true)
+        }
+    }
+
+    /**
+     * [path] with [stepId] DONE, or null when it already was and nothing needs writing.
+     *
+     * @throws StepNotFoundException if the step is not scheduled on [path]
+     * @throws PrerequisitesIncompleteException if an in-path prerequisite is still TODO
+     */
+    private fun withStepDone(
+        path: StoredPath,
+        stepId: String,
+    ): StoredPath? {
+        val step = path.steps.firstOrNull { it.stepId == stepId } ?: throw StepNotFoundException(path.profileId, stepId)
         if (step.status == StepStatus.DONE) {
-            return path
+            return null
         }
 
         val pending = blockingPrerequisites(path, stepId)
         if (pending.isNotEmpty()) {
-            throw PrerequisitesIncompleteException(profileId, stepId, pending)
+            throw PrerequisitesIncompleteException(path.profileId, stepId, pending)
         }
-        return repository.save(path.markDone(stepId))
+        return path.markDone(stepId)
     }
 
     /** Progress for [profileId], derived from the stored statuses on every call. */
@@ -142,7 +177,7 @@ class ProgressService(
  *
  * Replacing the whole path rather than patching a row is what the JSON-column storage of Decision D11
  * gives us: a path is read whole, is small, and is written whole, so a status change is one
- * delete-and-insert.
+ * versioned `UPDATE` of the single row (Decision D22).
  */
 private fun StoredPath.markDone(stepId: String): StoredPath =
     copy(steps = steps.map { step -> if (step.stepId == stepId) step.copy(status = StepStatus.DONE) else step })

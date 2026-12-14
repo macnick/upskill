@@ -33,5 +33,14 @@ CREATE TABLE IF NOT EXISTS "skill_paths" (
     "replan_note" VARCHAR(1000),
     "notice" VARCHAR(500),
     "steps_json" CLOB NOT NULL,
-    "skipped_json" CLOB NOT NULL
+    "skipped_json" CLOB NOT NULL,
+    -- Concurrency token for the row (Decision D22): Spring Data JDBC reads it on SELECT and checks
+    -- it on UPDATE, so two requests that read the same path cannot silently overwrite each other.
+    -- The default keeps rows written before the column existed - and the raw INSERTs in the tests -
+    -- valid: a stored row at version 0 is simply a row nobody has updated yet.
+    "version" BIGINT NOT NULL DEFAULT 0
 );
+
+-- Databases created by an earlier run have no version column and are worth keeping (the demo file
+-- database holds a half-finished path). ADD COLUMN IF NOT EXISTS makes them current on startup.
+ALTER TABLE "skill_paths" ADD COLUMN IF NOT EXISTS "version" BIGINT NOT NULL DEFAULT 0;

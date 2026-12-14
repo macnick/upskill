@@ -1,13 +1,16 @@
 package com.proxify.upskill.skills.path.persistence
 
 import com.proxify.upskill.skills.path.PathSource
+import com.proxify.upskill.skills.path.PathVersionConflictException
 import com.proxify.upskill.skills.path.ScheduledStep
 import com.proxify.upskill.skills.path.SkippedStep
 import com.proxify.upskill.skills.path.StepOrigin
 import com.proxify.upskill.skills.path.StepStatus
 import com.proxify.upskill.skills.path.StoredPath
+import org.springframework.dao.OptimisticLockingFailureException
 import org.springframework.data.jdbc.core.JdbcAggregateTemplate
 import org.springframework.stereotype.Repository
+import org.springframework.transaction.annotation.Transactional
 import tools.jackson.core.JacksonException
 import tools.jackson.core.type.TypeReference
 import tools.jackson.databind.json.JsonMapper
@@ -27,16 +30,23 @@ class PathRepository(
     private val mapper: JsonMapper,
 ) {
     /**
-     * Replaces any path already stored for this profile.
+     * Replaces any path already stored for this profile, as one transaction.
      *
      * Delete-then-insert rather than `save`: the caller assigns the id, so Spring Data cannot tell a
      * new aggregate from an existing one (the trap recorded in D7), and a re-plan discards the old
-     * row anyway.
+     * row anyway. Both statements share a transaction because without one the pair is not a
+     * replacement but a destruction followed by an attempt: an insert that fails - a value too long
+     * for a column, a connection lost between the statements - would leave the profile with no path
+     * at all, and any reader landing between the two statements would see a 404 for a path that
+     * exists on both sides of the write.
+     *
+     * Returns the path as stored, [StoredPath.version][com.proxify.upskill.skills.path.StoredPath.version]
+     * included, so the caller holds the token the row actually carries.
      */
+    @Transactional
     fun save(path: StoredPath): StoredPath {
         template.deleteById(path.profileId, SkillPathEntity::class.java)
-        template.insert(path.toEntity(mapper))
-        return path
+        return template.insert(path.toEntity(mapper)).toDomain(mapper)
     }
 
     fun findById(profileId: UUID): StoredPath? {
@@ -47,14 +57,31 @@ class PathRepository(
     /**
      * Overwrites the stored row of [path] with a single `UPDATE` instead of delete-then-insert.
      *
-     * Used by re-planning, which re-schedules a path that already exists. Because the step list
-     * lives in a column of this same row, the new order, the pace and the note all land together
-     * and no completed step is ever momentarily absent from the table.
+     * Used by every change to a path that already exists - progress, re-planning, re-ordering -
+     * because the step list lives in a column of this same row: the new statuses, order, pace and
+     * note all land together and no completed step is ever momentarily absent from the table.
+     *
+     * The write is a compare-and-swap on [StoredPath.version][com.proxify.upskill.skills.path.StoredPath.version]:
+     * the `UPDATE` carries `WHERE "version" = ?` and stores the next version, so a change made by
+     * another request between reading [path] and writing it back fails instead of silently undoing
+     * that change. Wrapping read-modify-write in a transaction alone would not do this - at the
+     * isolation H2 runs at, two transactions reading the same path both commit, and the second
+     * simply overwrites the first. The framework's
+     * [OptimisticLockingFailureException][org.springframework.dao.OptimisticLockingFailureException]
+     * is translated into [PathVersionConflictException] so callers deal with a domain failure and
+     * not a persistence one.
+     *
+     * Returns the path as stored, with the version the row now carries.
+     *
+     * @throws PathVersionConflictException if the row was changed (or deleted) since [path] was
+     *   read, or was never stored
      */
-    fun update(path: StoredPath): StoredPath {
-        template.update(path.toEntity(mapper))
-        return path
-    }
+    fun update(path: StoredPath): StoredPath =
+        try {
+            template.update(path.toEntity(mapper)).toDomain(mapper)
+        } catch (conflict: OptimisticLockingFailureException) {
+            throw PathVersionConflictException(path.profileId, conflict)
+        }
 }
 
 /**
@@ -111,6 +138,7 @@ internal fun SkillPathEntity.toDomain(mapper: JsonMapper): StoredPath {
         notice = notice,
         steps = stepRecords.map(::scheduledStepOf),
         skipped = skippedRecords.map { SkippedStep(it.stepId, it.reason) },
+        version = version,
     )
 }
 
@@ -126,6 +154,7 @@ internal fun StoredPath.toEntity(mapper: JsonMapper): SkillPathEntity =
         notice = notice,
         stepsJson = encode(mapper, steps.map(::stepRecordOf), "steps"),
         skippedJson = encode(mapper, skipped.map { SkippedRecord(it.stepId, it.reason) }, "skipped"),
+        version = version,
     )
 
 /** A row we cannot read is a server fault rather than a client error, so Jackson failures are 500s. */

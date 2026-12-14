@@ -7,6 +7,7 @@ import com.proxify.upskill.skills.catalog.StepCatalog
 import com.proxify.upskill.skills.catalog.StepLevel
 import com.proxify.upskill.skills.path.PathService
 import com.proxify.upskill.skills.path.PathSource
+import com.proxify.upskill.skills.path.PathVersionConflictException
 import com.proxify.upskill.skills.path.ScheduledStep
 import com.proxify.upskill.skills.path.StepStatus
 import com.proxify.upskill.skills.path.StoredPath
@@ -178,7 +179,7 @@ class ProgressServiceTest {
     fun `completing a step saves it DONE and returns the path afterwards`() {
         val saved = slot<StoredPath>()
         every { pathService.get(PROFILE_ID) } returns path(CHAIN)
-        every { repository.save(capture(saved)) } answers { firstArg() }
+        every { repository.update(capture(saved)) } answers { firstArg() }
 
         val result = service.complete(PROFILE_ID, BASICS)
 
@@ -195,7 +196,7 @@ class ProgressServiceTest {
         val result = service.complete(PROFILE_ID, BASICS)
 
         assertThat(result).isEqualTo(already)
-        verify(exactly = 0) { repository.save(any()) }
+        verify(exactly = 0) { repository.update(any()) }
     }
 
     @Test
@@ -208,7 +209,7 @@ class ProgressServiceTest {
                 assertThat(exception.stepId).isEqualTo(THIRD)
                 assertThat(exception.pendingStepIds).containsExactly(SECOND)
             }
-        verify(exactly = 0) { repository.save(any()) }
+        verify(exactly = 0) { repository.update(any()) }
     }
 
     @Test
@@ -220,17 +221,53 @@ class ProgressServiceTest {
                 assertThat(exception.profileId).isEqualTo(PROFILE_ID)
                 assertThat(exception.stepId).isEqualTo(JOIN)
             }
-        verify(exactly = 0) { repository.save(any()) }
+        verify(exactly = 0) { repository.update(any()) }
     }
 
     @Test
     fun `a step whose only outstanding prerequisite was cleared can be completed`() {
         every { pathService.get(PROFILE_ID) } returns path(CHAIN, done = listOf(SECOND))
-        every { repository.save(any()) } answers { firstArg() }
+        every { repository.update(any()) } answers { firstArg() }
 
         val result = service.complete(PROFILE_ID, THIRD)
 
         assertThat(statusOf(result, THIRD)).isEqualTo(StepStatus.DONE)
+    }
+
+    @Test
+    fun `a conflicting write retries once against the freshly read path`() {
+        // The competing request finished S1 while this one was writing S2; both steps are
+        // unblocked, so the only thing the conflict can cost is the other request's write.
+        every { pathService.get(PROFILE_ID) } returnsMany listOf(path(THREE), path(THREE, done = listOf(S1)))
+        val attempts = mutableListOf<StoredPath>()
+        var rejections = 1
+        every { repository.update(any()) } answers {
+            val candidate = firstArg<StoredPath>()
+            attempts += candidate
+            if (rejections-- > 0) throw PathVersionConflictException(PROFILE_ID) else candidate
+        }
+
+        val result = service.complete(PROFILE_ID, S2)
+
+        // The first write carried the stale snapshot; the retry marked S2 done on the re-read
+        // path, which already had S1 done from the competing request.
+        assertThat(attempts).hasSize(2)
+        assertThat(statusOf(attempts[0], S1)).isEqualTo(StepStatus.TODO)
+        assertThat(statusOf(attempts[1], S1)).isEqualTo(StepStatus.DONE)
+        assertThat(statusOf(result, S2)).isEqualTo(StepStatus.DONE)
+        verify(exactly = 2) { pathService.get(PROFILE_ID) }
+    }
+
+    @Test
+    fun `a second conflict is not retried again and propagates`() {
+        every { pathService.get(PROFILE_ID) } returns path(CHAIN)
+        every { repository.update(any()) } throws PathVersionConflictException(PROFILE_ID)
+
+        assertThatThrownBy { service.complete(PROFILE_ID, BASICS) }
+            .isInstanceOf(PathVersionConflictException::class.java)
+
+        verify(exactly = 2) { repository.update(any()) }
+        verify(exactly = 2) { pathService.get(PROFILE_ID) }
     }
 
     private companion object {
