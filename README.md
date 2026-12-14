@@ -57,7 +57,24 @@ as JSON under `/api/*` plus one static page at `/`; `/actuator/health` answers f
   configured (5s connect / 60s read; transport retries zero, because the planner — which can act on
   a failure — owns the only retry).
 
+## Installing it
+
+You need **a JDK 21** and nothing else: the Gradle wrapper downloads Gradle 9.9.3 itself, there is
+no database to install (H2 runs in-process), and there is no frontend build step — the page is one
+static HTML file.
+
+```bash
+git clone <this repo> && cd UpSkill
+java -version              # 21.x; the build pins a 21 toolchain
+./gradlew check            # first run also downloads Gradle and the dependencies
+```
+
+If your default JDK is not 21, point Gradle at one: `export JAVA_HOME=…/openjdk@21/…` for a shell,
+or `org.gradle.java.home=…` in `gradle.properties` for good. On Windows, use `gradlew.bat`.
+
 ## Running it
+
+The only configuration is which model to call. All three are optional:
 
 ```bash
 export LLM_BASE_URL=…      # OpenAI-compatible root; default https://openrouter.ai/api/v1
@@ -66,8 +83,19 @@ export LLM_MODEL=…         # default nvidia/nemotron-3.5-lightning:free
 ./gradlew bootRun          # API + page at http://localhost:8080/
 ```
 
+Use `--args='--server.port=8081'` if 8080 is taken. These are read from the **environment** — the
+service does not load a `.env` file — so export them in the shell you launch from, or set them in
+your IDE's run configuration. `OPENROUTER_API_KEY` is accepted in place of `LLM_API_KEY`.
+
 No key is a supported state, not a broken one: the app starts, logs one WARN, and every path comes
-back `FALLBACK`. Without a datasource URL you get in-memory H2, so a normal run starts empty.
+back `FALLBACK`. Without a datasource URL you get in-memory H2, so a normal run starts empty and
+leaves nothing behind.
+
+Without the Gradle wrapper, an executable jar works the same way:
+
+```bash
+./gradlew bootJar && java -jar build/libs/UpSkill-0.0.1-SNAPSHOT.jar
+```
 
 ```bash
 ./gradlew check            # ktlint + detekt + tests
