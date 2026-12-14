@@ -79,8 +79,17 @@ The only configuration is which model to call. All three are optional:
 ```bash
 export LLM_BASE_URL=…      # OpenAI-compatible root; default https://openrouter.ai/api/v1
 export LLM_API_KEY=…       # bearer token; blank (or absent) means fallback-only mode
-export LLM_MODEL=…         # default nvidia/nemotron-3.5-lightning:free
+export LLM_MODEL=…         # default meta/muse-ember-1.1:free
 ./gradlew bootRun          # API + page at http://localhost:8080/
+```
+
+or if you have a local .env file:
+
+```bash
+set -a
+source .env
+set +a
+./gradlew bootRun
 ```
 
 Use `--args='--server.port=8081'` if 8080 is taken. These are read from the **environment** — the
