@@ -42,32 +42,55 @@ class AiPathPlanner(
      * A learner with nothing to study never reaches the model at all: with an empty `missing` set
      * there is no order to choose, so the deterministic plan is returned as-is and the request costs
      * nothing.
+     *
+     * Each call leaves exactly one INFO line naming the source, the model requests spent and the
+     * duration. The request count is what makes the budget above observable from the outside: a log
+     * that says `llmCalls=2` proves the rule, and a third would be equally visible.
      */
     fun plan(
         gap: GapResult,
         profile: SkillProfile,
-    ): PathPlan =
-        if (gap.missing.isEmpty()) {
-            rulePlan(gap, profile, notice = null)
-        } else {
-            askOnceOrTwice(gap, profile)
-        }
+    ): PathPlan {
+        val startedAtNanos = System.nanoTime()
+        val generated =
+            if (gap.missing.isEmpty()) {
+                Planned(rulePlan(gap, profile, notice = null), llmCalls = 0)
+            } else {
+                askOnceOrTwice(gap, profile)
+            }
+        log.info(
+            "Path generated: source={}, llmCalls={}, durationMs={}",
+            generated.plan.source,
+            generated.llmCalls,
+            (System.nanoTime() - startedAtNanos) / NANOS_PER_MILLI,
+        )
+        return generated.plan
+    }
 
     private fun askOnceOrTwice(
         gap: GapResult,
         profile: SkillProfile,
-    ): PathPlan {
+    ): Planned {
         val opening = PromptTemplates.userMessage(profile, taxonomy, gap, catalog)
 
         // A provider that never answered is not asked again: it does not get better one second
         // later, and the retry exists for answers that can be improved by being corrected.
         return when (val first = ask(opening, gap, profile)) {
-            is Outcome.Plan -> first.plan
-            is Outcome.Unreachable -> rulePlan(gap, profile, noticeFor(first.reason))
-            is Outcome.Rejected -> askAgain(PromptTemplates.correction(opening, first.problems), gap, profile)
+            is Outcome.Plan -> Planned(first.plan, llmCalls = 1)
+            is Outcome.Unreachable -> Planned(rulePlan(gap, profile, noticeFor(first.reason)), llmCalls = 1)
+            // The second ask is the last one either way, so it has no count to report: the one below
+            // plus the one it spends is the whole budget, which is all the arithmetic this needs.
+            is Outcome.Rejected -> {
+                val correction = PromptTemplates.correction(opening, first.problems)
+                Planned(askAgain(correction, gap, profile), llmCalls = 2)
+            }
         }
     }
 
+    /**
+     * The one retry, which ends the conversation: a usable plan, or the rules with the reason the
+     * second answer was not usable.
+     */
     private fun askAgain(
         correction: String,
         gap: GapResult,
@@ -136,7 +159,14 @@ class AiPathPlanner(
         ) : Outcome
     }
 
+    /** A finished plan together with how many model requests it took to produce. */
+    private data class Planned(
+        val plan: PathPlan,
+        val llmCalls: Int,
+    )
+
     private companion object {
         const val FALLBACK_NOTICE_PREFIX = "AI planner unavailable, used rule-based plan: "
+        const val NANOS_PER_MILLI = 1_000_000L
     }
 }

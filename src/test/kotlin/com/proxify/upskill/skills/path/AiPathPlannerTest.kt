@@ -1,5 +1,6 @@
 package com.proxify.upskill.skills.path
 
+import ch.qos.logback.classic.Level
 import com.proxify.upskill.skills.catalog.GoalType
 import com.proxify.upskill.skills.catalog.LearningStep
 import com.proxify.upskill.skills.catalog.Skill
@@ -15,6 +16,7 @@ import com.proxify.upskill.skills.llm.LlmResult
 import com.proxify.upskill.skills.profile.LearningGoal
 import com.proxify.upskill.skills.profile.SkillAssessment
 import com.proxify.upskill.skills.profile.SkillProfile
+import com.proxify.upskill.skills.support.LogCapture
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import tools.jackson.databind.json.JsonMapper
@@ -252,6 +254,42 @@ class AiPathPlannerTest {
         repeat(3) { planner.plan(gapOf(missing = listOf("basics", "null-safety")), profile(30)) }
 
         assertThat(client.calls).hasSize(6)
+    }
+
+    // -------------------------------------------------------------- logging
+
+    @Test
+    fun `one accepted plan logs one line naming the source, call count and duration`() {
+        client.answer(planJson("basics"))
+
+        LogCapture(AiPathPlanner::class.java).use { logs ->
+            planner.plan(gapOf(missing = listOf("basics")), profile(30))
+
+            val line = logs.messagesContaining(Level.INFO, "Path generated").single()
+            assertThat(line).contains("source=AI").contains("llmCalls=1").contains("durationMs=")
+        }
+    }
+
+    @Test
+    fun `a retried plan logs the two calls it used`() {
+        client.answer("junk").answer(planJson("basics"))
+
+        LogCapture(AiPathPlanner::class.java).use { logs ->
+            planner.plan(gapOf(missing = listOf("basics")), profile(30))
+
+            assertThat(logs.messagesContaining(Level.INFO, "Path generated").single()).contains("llmCalls=2")
+        }
+    }
+
+    @Test
+    fun `a plan that never asked the model logs zero calls`() {
+        LogCapture(AiPathPlanner::class.java).use { logs ->
+            planner.plan(gapOf(missing = emptyList(), known = listOf("basics")), profile(30))
+
+            val line = logs.messagesContaining(Level.INFO, "Path generated").single()
+            assertThat(line).contains("source=FALLBACK").contains("llmCalls=0")
+            assertThat(client.calls).isEmpty()
+        }
     }
 
     // -------------------------------------------------------------- prompt

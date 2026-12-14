@@ -27,6 +27,18 @@ class HttpLlmClient(
 ) : LlmClient {
     private val log = LoggerFactory.getLogger(HttpLlmClient::class.java)
 
+    init {
+        // Once, at startup, rather than once per call: a missing key is not a malfunction and the
+        // application is meant to run this way, but it should not be silent either - every path then
+        // carries a notice, and this line is what tells a reader where that came from.
+        if (!properties.configured) {
+            log.warn(
+                "No LLM API key configured: starting in fallback-only mode. Plans will be rule-based " +
+                    "and say so. Set LLM_API_KEY (or OPENROUTER_API_KEY) to enable the AI planner.",
+            )
+        }
+    }
+
     private val restClient: RestClient =
         restClientBuilder
             .baseUrl(properties.baseUrl)
@@ -136,12 +148,17 @@ class HttpLlmClient(
         }
     }
 
+    /**
+     * The refusal itself, said without the noise: startup already WARNed that there is no key, so a
+     * line per call would repeat a fact the operator cannot change without restarting. Debug level,
+     * because the caller surfaces the same reason to the learner in the path's notice.
+     */
     private fun notConfigured(): LlmResult =
         LlmResult
             .Failure(
-                reason = "No LLM API key configured; set LLM_API_KEY (or OPENROUTER_API_KEY).",
+                reason = "No API key configured; set LLM_API_KEY (or OPENROUTER_API_KEY).",
                 kind = LlmFailureKind.UNREACHABLE,
-            ).also { log.warn("LLM call skipped: {}", it.reason) }
+            ).also { log.debug("LLM call skipped: {}", it.reason) }
 
     private companion object {
         const val COMPLETIONS_PATH = "/chat/completions"

@@ -1,5 +1,7 @@
 package com.proxify.upskill.skills.llm
 
+import ch.qos.logback.classic.Level
+import com.proxify.upskill.skills.support.LogCapture
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -167,8 +169,38 @@ class HttpLlmClientTest {
         val result = unconfigured.complete(system = "s", user = "u")
 
         assertThat((result as LlmResult.Failure).kind).isEqualTo(LlmFailureKind.UNREACHABLE)
-        assertThat(result.reason).contains("LLM_API_KEY")
+        assertThat(result.reason).contains("No API key configured").contains("LLM_API_KEY")
+        // The server never received anything: the client's own guard fired first.
         server.verify()
+    }
+
+    @Test
+    fun `a missing api key announces fallback-only mode once, at construction`() {
+        // The bean is built once when the application starts, so "at construction" and "at startup"
+        // are the same moment; capture starts first so the line cannot be missed.
+        LogCapture(HttpLlmClient::class.java).use { logs ->
+            val unconfigured =
+                HttpLlmClient(
+                    properties = PROPERTIES.copy(apiKey = ""),
+                    restClientBuilder = RestClient.builder(),
+                    mapper = MAPPER,
+                )
+            unconfigured.complete(system = "s", user = "u")
+            unconfigured.complete(system = "s", user = "u")
+
+            val startup = logs.messagesContaining(Level.WARN, "fallback-only mode")
+            assertThat(startup).hasSize(1)
+            assertThat(startup.single()).contains("No LLM API key configured").contains("LLM_API_KEY")
+        }
+    }
+
+    @Test
+    fun `a configured key stays quiet about fallback-only mode at startup`() {
+        LogCapture(HttpLlmClient::class.java).use { logs ->
+            HttpLlmClient(properties = PROPERTIES, restClientBuilder = RestClient.builder(), mapper = MAPPER)
+
+            assertThat(logs.messagesContaining(Level.WARN, "fallback-only mode")).isEmpty()
+        }
     }
 
     @Test
