@@ -1,7 +1,5 @@
 # UpSkill
 
-UpSkill is a Kotlin/Spring Boot learning-path app that analyzes a developer’s current skills and goals, identifies skill gaps, and generates a personalized study plan. It validates AI-generated plans, tracks progress, replans missed work, and falls back to deterministic scheduling if the language model fails.
-
 **Go beyond your stack** — Kotlin 2.4 on Spring Boot 4.2, Gradle Kotlin DSL, Java 21, Spring Data JDBC, H2.
 
 UpSkill turns a developer's real skill profile into a learning path for a goal they have not reached
